@@ -45,7 +45,7 @@
     {:conn conn
      :rules rules}))
 
-(defn query-relation-users [relation db rules]
+(defn query-relation-users [db rules relation]
   (let [{:keys [object rel]} (core/parse-object relation)
         {:keys [ns id]} object
         rule-symbol (core/object-rule-symbol {:ns ns :rel rel})
@@ -60,3 +60,18 @@
          (map (fn [[{:keys [id ns]}]]
                 (str (name ns) ":" (name id))))
          (set))))
+
+(defn allowed? [db rules object permission subject]
+  (let [object (-> (core/parse-object object) :object)
+        subject (-> (core/parse-object subject) :object)
+        rule-symbol (core/object-rule-symbol {:ns (:ns object) :rel (keyword permission)})
+        query (into
+               '[:find ?s
+                 :in $ %
+                 :where]
+               [['?o :ns (:ns object)]
+                ['?o :id (:id object)]
+                ['?s :ns (:ns subject)]
+                ['?s :id (:id subject)]
+                (list rule-symbol '?o '?s)])]
+    (some? (seq (d/q query db rules)))))

@@ -12,7 +12,6 @@
       object-rel (assoc :rel object-rel))))
 
 (rcf/tests
-
  (parse-object "usergroup:productname#manager")
  := {:object {:ns :usergroup :id :productname} :rel :manager}
 
@@ -28,7 +27,6 @@
       (:rel subject) (assoc :subject-rel (:rel subject)))))
 
 (rcf/tests
-
  (parse-tuple "usergroup:productname#manager@user:an_eng_manager")
  := {:object {:ns :usergroup, :id :productname},
      :object-rel :manager,

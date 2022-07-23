@@ -27,12 +27,19 @@
 (def db (d/db conn))
 
 (defn users-for-relation [relation]
-  (rd/query-relation-users relation db rules))
+  (rd/query-relation-users db rules relation))
+
+(def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
-
  (users-for-relation "group:test#direct-member")
  := #{"user:alice" "user:eve"}
 
  (users-for-relation "group:test#member")
- := #{"user:alice"})
+ := #{"user:alice"}
+
+ (allowed? "group:test" "member" "user:alice")
+ := true
+
+ (allowed? "group:test" "member" "user:eve")
+ := false)
