@@ -19,8 +19,8 @@
     [:permission :member [:- :direct-member :banned]]]])
 
 (let [{:keys [conn rules]} (rd/make-test-connection
-                             {:schema schema
-                              :relationships relationships})]
+                            {:schema schema
+                             :relationships relationships})]
   (def conn conn)
   (def rules rules))
 
