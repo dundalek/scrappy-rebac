@@ -122,37 +122,27 @@
                 :rel permission-id}
         ?o '?o
         ?u '?u
-        rule-def (list (object-rule-symbol object) ?o ?u)]
+        rule-def (list (object-rule-symbol object) ?o ?u)
+        clauses (->> (if (keyword? value) [value] (rest value))
+                     (map (fn [value]
+                            (list (object-rule-symbol {:ns definition-id
+                                                       :rel value})
+                                  ?o ?u))))]
     (cond
-      (keyword? value)
-      [[rule-def
-        (list (object-rule-symbol {:ns definition-id
-                                   :rel value})
-              ?o ?u)]]
+      (or (keyword? value) (= (first value) :&))
+      [(into [rule-def]
+             clauses)]
 
       (= (first value) :-)
-      (let [[head & tail]
-            (->> (rest value)
-                 (map (fn [value]
-                        (list (object-rule-symbol {:ns definition-id
-                                                   :rel value})
-                              ?o ?u))))]
-        [(->> tail
-              (map #(list 'not %))
-              (into [rule-def
-                     head]))])
+      (let [[head & tail] clauses]
+        [(into [rule-def
+                head]
+               (map #(list 'not %))
+               tail)])
 
-      :else
+      (= (first value) :+)
       [[rule-def
-        (let [operator (case (first value)
-                         :+ 'or
-                         :& 'and)]
-          (->> (rest value)
-               (map (fn [value]
-                      (list (object-rule-symbol {:ns definition-id
-                                                 :rel value})
-                            ?o ?u)))
-               (cons operator)))]])))
+        (cons 'or clauses)]])))
 
 (rcf/tests
  (transform-permission :usergroup [:permission :member :direct-member])
@@ -164,7 +154,8 @@
 
  (transform-permission :usergroup [:permission :member [:& :direct-member :manager]])
  := '[[(usergroup/member ?o ?u)
-       (and (usergroup/direct-member ?o ?u) (usergroup/manager ?o ?u))]]
+       (usergroup/direct-member ?o ?u)
+       (usergroup/manager ?o ?u)]]
 
  (transform-permission :usergroup [:permission :member [:- :direct-member :banned]])
  := '[[(usergroup/member ?o ?u)
