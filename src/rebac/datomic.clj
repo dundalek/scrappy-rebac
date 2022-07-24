@@ -26,12 +26,15 @@
 
    {:db/ident :subject-rel
     :db/valueType :db.type/keyword
+    :db/cardinality :db.cardinality/one}
+
+   ;; To represent when relationsip has wildcard matching
+   {:db/ident :wildcard
+    :db/valueType :db.type/keyword
     :db/cardinality :db.cardinality/one}])
 
-(defn make-test-connection [{:keys [schema relationships]}]
-  (let [rules (core/transform-schema schema)
-        datoms (core/parse-tuples relationships)
-        db-args {:db-name "rebac"}
+(defn make-connection []
+  (let [db-args {:db-name "rebac"}
         client (d/client {:server-type :dev-local
                           :storage-dir :mem
                           :system "dev"})
@@ -39,7 +42,12 @@
         _ (d/create-database client db-args)
 
         conn (d/connect client db-args)]
+    conn))
 
+(defn make-test-connection [{:keys [schema relationships]}]
+  (let [rules (core/transform-schema schema)
+        datoms (core/parse-tuples relationships)
+        conn (make-connection)]
     (d/transact conn {:tx-data db-schema})
     (d/transact conn {:tx-data datoms})
     {:conn conn

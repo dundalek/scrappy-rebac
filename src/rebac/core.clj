@@ -20,40 +20,64 @@
 
 (defn parse-tuple [tuple]
   (let [[object subject] (->> (str/split tuple #"@" 2)
-                              (map parse-object))]
-    (cond-> {:object (:object object)
-             :object-rel (:rel object)
-             :subject (:object subject)}
-      (:rel subject) (assoc :subject-rel (:rel subject)))))
+                              (map parse-object))
+        ret (cond-> {:object (:object object)
+                     :object-rel (:rel object)})]
+    (if (= :* (-> subject :object :id))
+      (assoc ret :wildcard (-> subject :object :ns))
+      (cond-> (assoc ret :subject (:object subject))
+              (:rel subject) (assoc :subject-rel (:rel subject))))))
 
 (rcf/tests
+ "specific subject"
  (parse-tuple "usergroup:productname#manager@user:an_eng_manager")
- := {:object {:ns :usergroup, :id :productname},
-     :object-rel :manager,
-     :subject {:ns :user, :id :an-eng-manager}}
+ := {:object {:ns :usergroup :id :productname}
+     :object-rel :manager
+     :subject {:ns :user :id :an-eng-manager}}
 
+ "with relation"
  (parse-tuple "usergroup:applications#direct_member@usergroup:productname#member")
- := {:object {:ns :usergroup, :id :applications},
-     :object-rel :direct-member,
-     :subject {:ns :usergroup, :id :productname},
-     :subject-rel :member})
+ := {:object {:ns :usergroup :id :applications}
+     :object-rel :direct-member
+     :subject {:ns :usergroup :id :productname}
+     :subject-rel :member}
+
+ "wildcard relation"
+ (parse-tuple "document:firstdoc#reader@user:*")
+ := {:object {:ns :document :id :firstdoc}
+     :object-rel :reader
+     :wildcard :user})
 
 (defn parse-tuples [s]
   (let [tuples (->> (str/split-lines s)
                     (map (comp parse-tuple str/trim)))
         entities (->> tuples
                       (mapcat (juxt :object :subject))
+                      (remove nil?)
                       (distinct))
-        id-map (zipmap entities (iterate dec -1))]
-    (concat
-     (->> id-map
-          (map (fn [[entity id]]
-                 (assoc entity :db/id id))))
-     (->> tuples
-          (map (fn [tuple]
-                 (-> tuple
-                     (update :object id-map)
-                     (update :subject id-map))))))))
+        id-map (zipmap entities (iterate dec -1))
+        entity-datoms (->> id-map
+                           (map (fn [[entity id]]
+                                  (assoc entity :db/id id))))
+        relationship-datoms (->> tuples
+                                 (map (fn [{:keys [wildcard] :as tuple}]
+                                        (cond-> tuple
+                                            :always (update :object id-map)
+                                            (not wildcard) (update :subject id-map)))))]
+    (concat entity-datoms relationship-datoms)))
+
+(rcf/tests
+  (parse-tuples "document:seconddoc#reader@user:tom
+                 document:seconddoc#reader@user:alice")
+  := '({:ns :document, :id :seconddoc, :db/id -1}
+       {:ns :user, :id :tom, :db/id -2}
+       {:ns :user, :id :alice, :db/id -3}
+       {:object -1, :object-rel :reader, :subject -2}
+       {:object -1, :object-rel :reader, :subject -3})
+
+  (parse-tuples "document:firstdoc#reader@user:*")
+  := '({:ns :document, :id :firstdoc, :db/id -1}
+       {:object -1, :object-rel :reader, :wildcard :user}))
 
 (defn object-rule-symbol [{:keys [ns rel]}]
   (symbol (name ns) (name rel)))
@@ -65,7 +89,16 @@
 (defn transform-relation-subject [{:keys [?o ?u object subject]}]
   (let [?r '?r
         ?s '?s]
-    (if (:rel subject)
+    (cond
+      (:wildcard subject)
+      (list 'and
+            [?r :object ?o]
+            [?o :ns (:ns object)]
+            [?r :object-rel (:rel object)]
+            [?r :wildcard (:ns subject)]
+            [?u :ns (:ns subject)])
+
+      (:rel subject)
       (list 'and
             [?r :object ?o]
             [?o :ns (:ns object)]
@@ -74,6 +107,8 @@
             [?s :ns (:ns subject)]
             [?r :subject-rel (:rel subject)]
             (list (object-rule-symbol subject) ?s ?u))
+
+      :else
       (list 'and
             [?r :object ?o]
             [?o :ns (:ns object)]
@@ -83,8 +118,9 @@
 
 (defn parse-relation-subject [subject]
   (assert (keyword? subject))
-  (let [[_ ns rel] (re-matches #"^([^#]+)+#?(.+)?$" (name subject))]
+  (let [[_ ns wildcard rel] (re-matches #"^([^#:]+)+(:\*)?#?(.+)?$" (name subject))]
     (cond-> {:ns (keyword ns)}
+      wildcard (assoc :wildcard true)
       rel (assoc :rel (keyword rel)))))
 
 (rcf/tests
@@ -92,7 +128,10 @@
  := {:ns :user}
 
  (parse-relation-subject :usergroup#member)
- := {:ns :usergroup :rel :member})
+ := {:ns :usergroup :rel :member}
+
+ (parse-relation-subject :user:*)
+ := {:ns :user :wildcard true})
 
 (defn transform-relation [definition-id [kw relation-id value]]
   (assert (= kw :relation))
@@ -111,6 +150,18 @@
                                                       :?u ?u
                                                       :object object
                                                       :subject (parse-relation-subject %)}))))]]))
+
+(rcf/tests
+ (transform-relation :document [:relation :reader [:| :user :user:*]])
+ := '[[(document/reader ?o ?u)
+       (or-join [?o ?u]
+        (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader] [?r :subject ?u] [?u :ns :user])
+        (and
+         [?r :object ?o]
+         [?o :ns :document]
+         [?r :object-rel :reader]
+         [?r :wildcard :user]
+         [?u :ns :user]))]])
 
 (defn transform-permission [definition-id [kw permission-id value]]
   (assert (= kw :permission))
