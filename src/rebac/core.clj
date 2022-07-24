@@ -26,7 +26,7 @@
     (if (= :* (-> subject :object :id))
       (assoc ret :wildcard (-> subject :object :ns))
       (cond-> (assoc ret :subject (:object subject))
-              (:rel subject) (assoc :subject-rel (:rel subject))))))
+        (:rel subject) (assoc :subject-rel (:rel subject))))))
 
 (rcf/tests
  "specific subject"
@@ -62,22 +62,22 @@
         relationship-datoms (->> tuples
                                  (map (fn [{:keys [wildcard] :as tuple}]
                                         (cond-> tuple
-                                            :always (update :object id-map)
-                                            (not wildcard) (update :subject id-map)))))]
+                                          :always (update :object id-map)
+                                          (not wildcard) (update :subject id-map)))))]
     (concat entity-datoms relationship-datoms)))
 
 (rcf/tests
-  (parse-tuples "document:seconddoc#reader@user:tom
+ (parse-tuples "document:seconddoc#reader@user:tom
                  document:seconddoc#reader@user:alice")
-  := '({:ns :document, :id :seconddoc, :db/id -1}
-       {:ns :user, :id :tom, :db/id -2}
-       {:ns :user, :id :alice, :db/id -3}
-       {:object -1, :object-rel :reader, :subject -2}
-       {:object -1, :object-rel :reader, :subject -3})
+ := '({:ns :document, :id :seconddoc, :db/id -1}
+      {:ns :user, :id :tom, :db/id -2}
+      {:ns :user, :id :alice, :db/id -3}
+      {:object -1, :object-rel :reader, :subject -2}
+      {:object -1, :object-rel :reader, :subject -3})
 
-  (parse-tuples "document:firstdoc#reader@user:*")
-  := '({:ns :document, :id :firstdoc, :db/id -1}
-       {:object -1, :object-rel :reader, :wildcard :user}))
+ (parse-tuples "document:firstdoc#reader@user:*")
+ := '({:ns :document, :id :firstdoc, :db/id -1}
+      {:object -1, :object-rel :reader, :wildcard :user}))
 
 (defn object-rule-symbol [{:keys [ns rel]}]
   (symbol (name ns) (name rel)))
@@ -146,28 +146,54 @@
     [[(list (object-rule-symbol object) ?o ?u)
       (concat (list 'or-join [?o ?u])
               (->> subjects
-                   (map #(transform-relation-subject {:?o ?o
-                                                      :?u ?u
-                                                      :object object
-                                                      :subject (parse-relation-subject %)}))))]]))
+                   (map #(transform-relation-subject
+                          {:?o ?o
+                           :?u ?u
+                           :object object
+                           :subject (parse-relation-subject %)}))))]]))
 
 (rcf/tests
  (transform-relation :document [:relation :reader [:| :user :user:*]])
  := '[[(document/reader ?o ?u)
        (or-join [?o ?u]
-        (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader] [?r :subject ?u] [?u :ns :user])
-        (and
-         [?r :object ?o]
-         [?o :ns :document]
-         [?r :object-rel :reader]
-         [?r :wildcard :user]
-         [?u :ns :user]))]])
+                (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
+                     [?r :subject ?u] [?u :ns :user])
+                (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
+                     [?r :wildcard :user] [?u :ns :user]))]])
+
+(defn parse-permission-subject [subject]
+  (let [parts (str/split (name subject) #"->")
+        _ (assert (<= (count parts) 2))
+        [rel arrow] parts]
+    (cond-> {:rel (keyword rel)}
+      arrow (assoc :arrow (keyword arrow)))))
+
+(rcf/tests
+ (parse-permission-subject :viewer)
+ := {:rel :viewer}
+
+ (parse-permission-subject :viewer->owned-account)
+ := {:rel :viewer
+     :arrow :owned-account})
+
+(defn transform-permission-subject [{:keys [definition-id subject ?o ?u]}]
+  (let [{:keys [rel arrow]} subject
+        rule-symbol (object-rule-symbol {:ns definition-id
+                                         :rel rel})
+        ?s '?s
+        ?r '?r]
+    (if arrow
+      (list 'and
+            (list rule-symbol ?o ?s)
+            [?r :object ?s]
+            [?r :object-rel arrow]
+            [?r :subject ?u])
+      (list rule-symbol ?o ?u))))
 
 (defn transform-permission [definition-id [kw permission-id value]]
   (assert (= kw :permission))
   (assert (or (keyword? value)
               (and (coll? value)
-                   ;; TODO :->
                    (#{:+ :& :-} (first value)))))
   (let [object {:ns definition-id
                 :rel permission-id}
@@ -176,9 +202,11 @@
         rule-def (list (object-rule-symbol object) ?o ?u)
         clauses (->> (if (keyword? value) [value] (rest value))
                      (map (fn [value]
-                            (list (object-rule-symbol {:ns definition-id
-                                                       :rel value})
-                                  ?o ?u))))]
+                            (transform-permission-subject
+                             {:?o ?o
+                              :?u ?u
+                              :definition-id definition-id
+                              :subject (parse-permission-subject value)}))))]
     (cond
       (or (keyword? value) (= (first value) :&))
       [(into [rule-def]
@@ -193,7 +221,8 @@
 
       (= (first value) :+)
       [[rule-def
-        (cons 'or clauses)]])))
+        (cons 'or-join
+              (cons '[?o ?u] clauses))]])))
 
 (rcf/tests
  (transform-permission :usergroup [:permission :member :direct-member])
@@ -201,7 +230,9 @@
 
  (transform-permission :usergroup [:permission :member [:+ :direct-member :manager]])
  := '[[(usergroup/member ?o ?u)
-       (or (usergroup/direct-member ?o ?u) (usergroup/manager ?o ?u))]]
+       (or-join [?o ?u]
+                (usergroup/direct-member ?o ?u)
+                (usergroup/manager ?o ?u))]]
 
  (transform-permission :usergroup [:permission :member [:& :direct-member :manager]])
  := '[[(usergroup/member ?o ?u)
@@ -211,7 +242,16 @@
  (transform-permission :usergroup [:permission :member [:- :direct-member :banned]])
  := '[[(usergroup/member ?o ?u)
        (usergroup/direct-member ?o ?u)
-       (not (usergroup/banned ?o ?u))]])
+       (not (usergroup/banned ?o ?u))]]
+
+ (transform-permission :document [:permission :view [:+ :viewer :viewer->owned-account]])
+ := '[[(document/view ?o ?u)
+       (or-join [?o ?u]
+                (document/viewer ?o ?u)
+                (and (document/viewer ?o ?s)
+                     [?r :object ?s]
+                     [?r :object-rel :owned-account]
+                     [?r :subject ?u]))]])
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind
