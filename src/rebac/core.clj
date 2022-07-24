@@ -79,12 +79,12 @@
  := '({:ns :document, :id :firstdoc, :db/id -1}
       {:object -1, :object-rel :reader, :wildcard :user}))
 
-(defn object-rule-symbol [{:keys [ns rel]}]
-  (symbol (name ns) (name rel)))
+(defn object-rule-symbol [{:keys [_ns rel]}]
+  (symbol (name rel)))
 
 (rcf/tests
  (object-rule-symbol {:ns :usergroup :rel :member})
- := 'usergroup/member)
+ := 'member)
 
 (defn transform-relation-subject [{:keys [?o ?u object subject]}]
   (let [?r '?r
@@ -154,7 +154,7 @@
 
 (rcf/tests
  (transform-relation :document [:relation :reader [:| :user :user:*]])
- := '[[(document/reader ?o ?u)
+ := '[[(reader ?o ?u)
        (or-join [?o ?u]
                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
                      [?r :subject ?u] [?u :ns :user])
@@ -180,14 +180,13 @@
   (let [{:keys [rel arrow]} subject
         rule-symbol (object-rule-symbol {:ns definition-id
                                          :rel rel})
-        ?s '?s
-        ?r '?r]
+        ?s '?s]
     (if arrow
       (list 'and
             (list rule-symbol ?o ?s)
-            [?r :object ?s]
-            [?r :object-rel arrow]
-            [?r :subject ?u])
+            (list (object-rule-symbol {:ns definition-id
+                                       :rel arrow})
+                  ?s ?u))
       (list rule-symbol ?o ?u))))
 
 (defn transform-permission [definition-id [kw permission-id value]]
@@ -226,32 +225,30 @@
 
 (rcf/tests
  (transform-permission :usergroup [:permission :member :direct-member])
- := '[[(usergroup/member ?o ?u) (usergroup/direct-member ?o ?u)]]
+ := '[[(member ?o ?u) (direct-member ?o ?u)]]
 
  (transform-permission :usergroup [:permission :member [:+ :direct-member :manager]])
- := '[[(usergroup/member ?o ?u)
+ := '[[(member ?o ?u)
        (or-join [?o ?u]
-                (usergroup/direct-member ?o ?u)
-                (usergroup/manager ?o ?u))]]
+                (direct-member ?o ?u)
+                (manager ?o ?u))]]
 
  (transform-permission :usergroup [:permission :member [:& :direct-member :manager]])
- := '[[(usergroup/member ?o ?u)
-       (usergroup/direct-member ?o ?u)
-       (usergroup/manager ?o ?u)]]
+ := '[[(member ?o ?u)
+       (direct-member ?o ?u)
+       (manager ?o ?u)]]
 
  (transform-permission :usergroup [:permission :member [:- :direct-member :banned]])
- := '[[(usergroup/member ?o ?u)
-       (usergroup/direct-member ?o ?u)
-       (not (usergroup/banned ?o ?u))]]
+ := '[[(member ?o ?u)
+       (direct-member ?o ?u)
+       (not (banned ?o ?u))]]
 
  (transform-permission :document [:permission :view [:+ :viewer :viewer->owned-account]])
- := '[[(document/view ?o ?u)
+ := '[[(view ?o ?u)
        (or-join [?o ?u]
-                (document/viewer ?o ?u)
-                (and (document/viewer ?o ?s)
-                     [?r :object ?s]
-                     [?r :object-rel :owned-account]
-                     [?r :subject ?u]))]])
+                (viewer ?o ?u)
+                (and (viewer ?o ?s)
+                     (owned-account ?s ?u)))]])
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind

@@ -117,7 +117,7 @@
         :where
         [?o :ns :usergroup]
         [?o :id :productname]
-        (usergroup/manager ?o ?u)]
+        (manager ?o ?u)]
       db
       rules)
 
@@ -128,7 +128,7 @@
         :where
         [?o :ns :usergroup]
         [?o :id :productname]
-        (usergroup/direct-member ?o ?u)]
+        (direct-member ?o ?u)]
       db
       rules)
 
@@ -139,7 +139,7 @@
         :where
         [?o :ns :usergroup]
         [?o :id :productname]
-        (usergroup/member ?o ?u)]
+        (member ?o ?u)]
       db
       rules)
 
@@ -150,7 +150,7 @@
         :where
         [?o :ns :usergroup]
         [?o :id :applications]
-        (usergroup/direct-member ?o ?u)]
+        (direct-member ?o ?u)]
       db
       rules)
 
@@ -161,7 +161,7 @@
         :where
         [?o :ns :usergroup]
         [?o :id :applications]
-        (usergroup/member ?o ?u)]
+        (member ?o ?u)]
       db
       rules)
 
@@ -172,7 +172,7 @@
         :where
         [?o :ns :resource]
         [?o :id :promserver]
-        (resource/manage ?o ?u)]
+        (manage ?o ?u)]
       db
       rules)
 
@@ -183,7 +183,7 @@
         :where
         [?o :ns :resource]
         [?o :id :promserver]
-        (resource/view ?o ?u)]
+        (view ?o ?u)]
       db
       rules)
 
