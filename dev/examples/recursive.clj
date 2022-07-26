@@ -35,8 +35,6 @@
 
 (def allowed? (partial rd/allowed? db rules))
 
-(core/transform-schema schema)
-
 (rcf/tests
  (allowed? "folder:top" "read" "user:1")
  := true

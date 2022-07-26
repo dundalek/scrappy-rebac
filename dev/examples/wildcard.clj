@@ -39,8 +39,6 @@
 
 (def allowed? (partial rd/allowed? db rules))
 
-(core/transform-schema schema)
-
 (rcf/tests
  (users-for-relation "document:firstdoc#view")
  := #{"user:tom" "user:fred" "user:alice" "user:somerandomuser"}

@@ -189,6 +189,37 @@
                   ?s ?u))
       (list rule-symbol ?o ?u))))
 
+(defn transform-permission-clause [{:keys [definition-id value ?o ?u]}]
+  (let [[op & clauses] (if (keyword? value) [:& value] value)
+        clauses (->> clauses
+                     (map (fn [value]
+                            (if (vector? value)
+                              (transform-permission-clause
+                               {:?o ?o
+                                :?u ?u
+                                :definition-id definition-id
+                                :value value})
+                              (transform-permission-subject
+                               {:?o ?o
+                                :?u ?u
+                                :definition-id definition-id
+                                :subject (parse-permission-subject value)})))))]
+    (cond
+      (= op :&)
+      (if (< 1 (count clauses))
+        (cons 'and clauses)
+        (first clauses))
+
+      (= op :-)
+      (let [[head & tail] clauses]
+        (cons 'and
+              (cons head
+                    (map #(list 'not %) tail))))
+
+      (= op :+)
+      (cons 'or-join
+            (cons '[?o ?u] clauses)))))
+
 (defn transform-permission [definition-id [kw permission-id value]]
   (assert (= kw :permission))
   (assert (or (keyword? value)
@@ -199,29 +230,18 @@
         ?o '?o
         ?u '?u
         rule-def (list (object-rule-symbol object) ?o ?u)
-        clauses (->> (if (keyword? value) [value] (rest value))
-                     (map (fn [value]
-                            (transform-permission-subject
-                             {:?o ?o
-                              :?u ?u
-                              :definition-id definition-id
-                              :subject (parse-permission-subject value)}))))]
-    (cond
-      (or (keyword? value) (= (first value) :&))
-      [(into [rule-def]
-             clauses)]
-
-      (= (first value) :-)
-      (let [[head & tail] clauses]
-        [(into [rule-def
-                head]
-               (map #(list 'not %))
-               tail)])
-
-      (= (first value) :+)
+        clause (transform-permission-clause {:definition-id definition-id
+                                             :?o ?o
+                                             :?u ?u
+                                             :value value})
+        top-level-and-clause? (and (seq? clause)
+                                   (= (first clause) 'and))]
+    (if top-level-and-clause?
+      ;; Unpack top level and clause because datomic does not seem to like nested
+      ;; `or-join` under top level `and` but seems to be fine when unpacked as joined clauses.
+      [(into [rule-def] (rest clause))]
       [[rule-def
-        (cons 'or-join
-              (cons '[?o ?u] clauses))]])))
+        clause]])))
 
 (rcf/tests
  (transform-permission :usergroup [:permission :member :direct-member])
@@ -248,7 +268,22 @@
        (or-join [?o ?u]
                 (viewer ?o ?u)
                 (and (viewer ?o ?s)
-                     (owned-account ?s ?u)))]])
+                     (owned-account ?s ?u)))]]
+
+ (transform-permission :group [:permission :visit [:+ :vip [:- :member :banned]]])
+ := '[[(visit ?o ?u)
+       (or-join [?o ?u]
+                (vip ?o ?u)
+                (and
+                 (member ?o ?u)
+                 (not (banned ?o ?u))))]]
+
+ (transform-permission :group [:permission :party [:- [:+ :vip :member] :banned]])
+ := '[[(party ?o ?u)
+       (or-join [?o ?u]
+                (vip ?o ?u)
+                (member ?o ?u))
+       (not (banned ?o ?u))]])
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind
