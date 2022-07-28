@@ -76,7 +76,7 @@
  (defn users-for-relation [relation]
    (let [{:keys [object rel]} (core/parse-object relation)
          {:keys [ns id]} object
-         rule-symbol (core/object-rule-symbol {:ns ns :rel rel})
+         rule-symbol (core/object-rule-symbol rel)
          query (into
                 '[:find (pull ?u [:id :ns])
                   :in $ %

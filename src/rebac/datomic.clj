@@ -56,7 +56,7 @@
 (defn query-relation-users [db rules relation]
   (let [{:keys [object rel]} (core/parse-object relation)
         {:keys [ns id]} object
-        rule-symbol (core/object-rule-symbol {:ns ns :rel rel})
+        rule-symbol (core/object-rule-symbol rel)
         query (into
                '[:find (pull ?u [:id :ns])
                  :in $ %
@@ -72,7 +72,7 @@
 (defn allowed? [db rules object permission subject]
   (let [object (-> (core/parse-object object) :object)
         subject (-> (core/parse-object subject) :object)
-        rule-symbol (core/object-rule-symbol {:ns (:ns object) :rel (keyword permission)})
+        rule-symbol (core/object-rule-symbol (keyword permission))
         query (into
                '[:find ?s
                  :in $ %
