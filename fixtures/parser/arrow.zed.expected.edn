@@ -1,0 +1,10 @@
+[:file
+ [:definition
+  "witharrow"
+  [:permission
+   "arrowed"
+   [:union-expression
+    [:identifier "foo"]
+    [:arrow-expression
+     [:arrow-expression [:identifier "bar"] [:identifier "baz"]]
+     [:identifier "meh"]]]]]]

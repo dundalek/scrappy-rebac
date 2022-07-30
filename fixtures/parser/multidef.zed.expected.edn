@@ -1,0 +1,25 @@
+[:file
+ [:definition "user"]
+ [:definition
+  "namespace"
+  [:relation "adminer" [:specific-type-reference [:type-name "user"]]]
+  [:permission "admin" [:identifier "adminer"]]]
+ [:definition
+  "repository"
+  [:relation
+   "namespace"
+   [:specific-type-reference [:type-name "namespace"]]]
+  [:relation "reader" [:specific-type-reference [:type-name "user"]]]
+  [:relation
+   "writer"
+   [:specific-type-reference
+    [:type-name "user"]
+    [:relation-name "anotherrel"]]]
+  [:permission
+   "read"
+   [:union-expression
+    [:union-expression [:identifier "reader"] [:identifier "writer"]]
+    [:arrow-expression
+     [:identifier "namespace"]
+     [:identifier "admin"]]]]
+  [:permission "write" [:identifier "writer"]]]]

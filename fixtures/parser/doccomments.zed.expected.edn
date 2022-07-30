@@ -1,0 +1,10 @@
+[:file
+ [:definition "user"]
+ [:definition
+  "document"
+  [:relation "writer" [:specific-type-reference [:type-name "user"]]]
+  [:relation "reader" [:specific-type-reference [:type-name "user"]]]
+  [:permission "edit" [:identifier "writer"]]
+  [:permission
+   "view"
+   [:union-expression [:identifier "reader"] [:identifier "edit"]]]]]

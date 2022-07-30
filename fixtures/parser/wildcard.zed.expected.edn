@@ -1,0 +1,14 @@
+[:file
+ [:definition "user"]
+ [:definition
+  "resource"
+  [:relation
+   "viewer"
+   [:specific-type-reference [:type-name "user"]]
+   [:specific-type-reference [:type-name "user"] [:type-wildcard]]
+   [:specific-type-reference [:type-name "anothertype"]]]
+  [:relation
+   "another"
+   [:specific-type-reference [:type-name "user"]]
+   [:specific-type-reference [:type-name "user"] [:type-wildcard]]]
+  [:permission "view" [:identifier "viewer"]]]]

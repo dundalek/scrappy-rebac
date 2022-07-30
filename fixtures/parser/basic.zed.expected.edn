@@ -1,0 +1,21 @@
+[:file
+ [:definition
+  "mydefinition"
+  [:relation
+   "foo"
+   [:specific-type-reference
+    [:type-name "sometype"]
+    [:relation-name "..."]]
+   [:specific-type-reference
+    [:type-name "anothertype"]
+    [:relation-name "somerel"]]]
+  [:permission
+   "bar"
+   [:exclusion-expression
+    [:union-expression [:identifier "foo"] [:identifier "baz"]]
+    [:identifier "meh"]]]
+  [:permission
+   "another"
+   [:union-expression
+    [:exclusion-expression [:identifier "foo"] [:identifier "meh"]]
+    [:identifier "bar"]]]]]

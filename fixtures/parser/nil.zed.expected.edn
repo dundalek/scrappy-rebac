@@ -1,0 +1,18 @@
+[:file
+ [:definition
+  "resource"
+  [:permission "empty" [:nil-expression]]
+  [:permission
+   "another"
+   [:union-expression
+    [:union-expression [:identifier "foo"] [:nil-expression]]
+    [:identifier "bar"]]]
+  [:permission
+   "third"
+   [:exclusion-expression
+    [:exclusion-expression
+     [:union-expression
+      [:union-expression [:identifier "a"] [:identifier "b"]]
+      [:nil-expression]]
+     [:identifier "c"]]
+    [:nil-expression]]]]]

@@ -2,7 +2,7 @@
                  :kaocha.testable/id   :unit
                  :kaocha/ns-patterns   [".*"]
                  :kaocha/source-paths  ["src"]
-                 :kaocha/test-paths    ["src" "dev"]}]
+                 :kaocha/test-paths    ["src" "test" "dev"]}]
  :kaocha/fail-fast?                  false
  :kaocha/color?                      true
  :kaocha/reporter                    [#_kaocha.report/documentation

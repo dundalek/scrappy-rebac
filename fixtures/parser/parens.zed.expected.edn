@@ -1,0 +1,6 @@
+[:file
+ [:definition
+  "foo"
+  [:permission
+   "bar"
+   [:intersect-expression [:identifier "maz"] [:identifier "beh"]]]]]

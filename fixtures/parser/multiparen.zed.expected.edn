@@ -1,0 +1,12 @@
+[:file
+ [:definition
+  "foo"
+  [:permission
+   "bar"
+   [:union-expression
+    [:union-expression
+     [:union-expression [:identifier "baz"] [:identifier "meh"]]
+     [:exclusion-expression
+      [:arrow-expression [:identifier "a"] [:identifier "b"]]
+      [:arrow-expression [:identifier "c"] [:identifier "d"]]]]
+    [:intersect-expression [:identifier "maz"] [:identifier "beh"]]]]]]

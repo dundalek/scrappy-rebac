@@ -1,0 +1,6 @@
+[:file
+ [:definition
+  "sometenant/somedef"
+  [:relation
+   "somerel"
+   [:specific-type-reference [:type-name "anothertenant/someobject"]]]]]

@@ -1,0 +1,7 @@
+[:file
+ [:definition "user"]
+ [:definition
+  "single"
+  [:permission
+   "first"
+   [:union-expression [:identifier "bar"] [:identifier "baz"]]]]]
