@@ -35,7 +35,25 @@
   resource:promserver#viewer@usergroup:applications#member
   resource:promserver#manager@usergroup:productname#manager")
 
-(def auth-schema
+(def text-schema
+  "definition user {}
+
+  definition usergroup {
+      relation manager: user | usergroup#member | usergroup#manager
+      relation direct_member: user | usergroup#member | usergroup#manager
+
+      permission member = direct_member + manager
+  }
+
+  definition resource {
+      relation manager: user | usergroup#member | usergroup#manager
+      relation viewer: user | usergroup#member | usergroup#manager
+
+      permission manage = manager
+      permission view = viewer + manager
+  }")
+
+(def data-schema
   [[:definition :user]
 
    [:definition :usergroup
@@ -51,7 +69,8 @@
     [:permission :manage :manager]
     [:permission :view [:+ :viewer :manager]]]])
 
-(def rules (core/transform-schema auth-schema))
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
 
 (def datoms (core/parse-tuples relationships))
 
@@ -73,6 +92,9 @@
 (def db (d/db conn))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (defn users-for-relation [relation]
    (let [{:keys [object rel]} (core/parse-object relation)
          {:keys [ns id]} object

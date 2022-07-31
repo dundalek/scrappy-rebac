@@ -10,7 +10,18 @@
   user:root#owned-account@github-user:jzelinskie
   user:root#owned-account@ldap-user:jimmy")
 
-(def schema
+(def text-schema
+  "definition user {
+     relation owned_account: ldap_user | github_user
+   }
+   definition ldap_user {}
+   definition github_user {}
+   definition document {
+     relation viewer: user
+     permission view = viewer + viewer->owned_account
+   }")
+
+(def data-schema
   [[:definition :user
     [:relation :owned-account [:| :ldap-user :github-user]]]
 
@@ -24,7 +35,8 @@
 
 (def conn (rd/make-connection))
 
-(def rules (core/transform-schema schema))
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
 (def datoms (core/parse-tuples relationships))
 
 (d/transact conn {:tx-data rd/db-schema})
@@ -40,6 +52,9 @@
 (def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (users-for-relation "document:readme#viewer")
  := #{"user:root"}
 

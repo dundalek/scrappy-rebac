@@ -10,7 +10,17 @@
   folder:middle#parent@folder:top
   folder:bottom#parent@folder:middle")
 
-(def schema
+(def text-schema
+  "definition user {}
+
+   definition folder {
+     relation parent: folder
+     relation reader: user
+
+     permission read = reader + parent->read
+   }")
+
+(def data-schema
   [[:definition :user]
    [:definition :folder
     [:relation :parent :folder]
@@ -20,7 +30,8 @@
 
 (def conn (rd/make-connection))
 
-(def rules (core/transform-schema schema))
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
 (def datoms (core/parse-tuples relationships))
 
 (d/transact conn {:tx-data rd/db-schema})
@@ -36,6 +47,9 @@
 (def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (allowed? "folder:top" "read" "user:1")
  := true
 

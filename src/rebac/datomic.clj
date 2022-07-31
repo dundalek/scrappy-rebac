@@ -45,7 +45,8 @@
     conn))
 
 (defn make-test-connection [{:keys [schema relationships]}]
-  (let [rules (core/transform-schema schema)
+  (let [rules (-> (core/parse-data-schema schema)
+                  (core/transform-schema))
         datoms (core/parse-tuples relationships)
         conn (make-connection)]
     (d/transact conn {:tx-data db-schema})

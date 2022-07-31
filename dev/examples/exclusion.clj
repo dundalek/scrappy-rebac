@@ -2,14 +2,25 @@
   (:require
    [datomic.client.api :as d]
    [hyperfiddle.rcf :as rcf]
-   [rebac.datomic :as rd]))
+   [rebac.datomic :as rd]
+   [rebac.core :as core]))
 
 (def relationships
   "group:test#direct-member@user:alice
    group:test#direct-member@user:eve
    group:test#banned@user:eve")
 
-(def schema
+(def text-schema
+  "definition user {}
+
+   definition group {
+     relation direct_member: user
+     relation banned: user
+
+     permission member = direct_member - banned
+   }")
+
+(def data-schema
   [[:definition :user]
 
    [:definition :group
@@ -18,11 +29,16 @@
 
     [:permission :member [:- :direct-member :banned]]]])
 
-(let [{:keys [conn rules]} (rd/make-test-connection
-                            {:schema schema
-                             :relationships relationships})]
-  (def conn conn)
-  (def rules rules))
+(def conn (rd/make-connection))
+
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
+(def datoms (core/parse-tuples relationships))
+
+(d/transact conn {:tx-data rd/db-schema})
+(d/transact conn {:tx-data datoms})
+
+(d/transact conn {:tx-data [{:ns :user :id :notroot}]})
 
 (def db (d/db conn))
 
@@ -32,6 +48,9 @@
 (def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (users-for-relation "group:test#direct-member")
  := #{"user:alice" "user:eve"}
 

@@ -1,12 +1,20 @@
 (ns rebac.core
-  (:require [hyperfiddle.rcf :as rcf]
-            [clojure.string :as str]))
+  (:require
+   [clojure.string :as str]
+   [hyperfiddle.rcf :as rcf]
+   [instaparse.core :as insta]
+   [rebac.parser :as parser]))
+
+(declare parse-data-schema)
+
+(defn keywordize [s]
+  (some-> s (str/replace #"_" "-") keyword))
 
 (defn parse-object [s]
   (let [[object-ns object-id object-rel]
         (->> (re-matches #"^([^:]+):([^#]+)(?:#([^@]+))?$" s)
              (rest)
-             (map #(some-> % (str/replace #"_" "-") keyword)))]
+             (map keywordize))]
     (cond-> {:object {:ns object-ns
                       :id object-id}}
       object-rel (assoc :rel object-rel))))
@@ -135,12 +143,13 @@
 
 (defn transform-relation [definition-id [kw relation-id value]]
   (assert (= kw :relation))
-  (assert (or (keyword? value)
-              (and (coll? value)
-                   (= (first value) :|))))
+  (assert (or
+           (and (map? value) (:ns value))
+           (and (coll? value)
+                (= (first value) :|))))
   (let [object {:ns definition-id
                 :rel relation-id}
-        subjects (if (keyword? value) [value] (rest value))
+        subjects (if (vector? value) (rest value) [value])
         ?o '?o
         ?u '?u]
     [[(list (object-rule-symbol relation-id) ?o ?u)
@@ -150,10 +159,11 @@
                           {:?o ?o
                            :?u ?u
                            :object object
-                           :subject (parse-relation-subject %)}))))]]))
+                           :subject %}))))]]))
 
 (rcf/tests
- (transform-relation :document [:relation :reader [:| :user :user:*]])
+ (apply transform-relation (parse-data-schema
+                             [:document [:relation :reader [:| :user :user:*]]]))
  := '[[(reader ?o ?u)
        (or-join [?o ?u]
                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
@@ -188,7 +198,7 @@
       (list rule-symbol ?o ?u))))
 
 (defn transform-permission-clause [{:keys [value ?o ?u]}]
-  (let [[op & clauses] (if (keyword? value) [:& value] value)
+  (let [[op & clauses] (if (vector? value) value [:& value])
         clauses (->> clauses
                      (map (fn [value]
                             (if (vector? value)
@@ -199,7 +209,7 @@
                               (transform-permission-subject
                                {:?o ?o
                                 :?u ?u
-                                :subject (parse-permission-subject value)})))))]
+                                :subject value})))))]
     (cond
       (= op :&)
       (if (< 1 (count clauses))
@@ -218,9 +228,10 @@
 
 (defn transform-permission [[kw permission-id value]]
   (assert (= kw :permission))
-  (assert (or (keyword? value)
-              (and (coll? value)
-                   (#{:+ :& :-} (first value)))))
+  (assert (or
+           (and (map? value) (:rel value))
+           (and (coll? value)
+                (#{:+ :& :-} (first value)))))
   (let [?o '?o
         ?u '?u
         rule-def (list (object-rule-symbol permission-id) ?o ?u)
@@ -237,33 +248,33 @@
         clause]])))
 
 (rcf/tests
- (transform-permission [:permission :member :direct-member])
+ (transform-permission (parse-data-schema [:permission :member :direct-member]))
  := '[[(member ?o ?u) (direct-member ?o ?u)]]
 
- (transform-permission [:permission :member [:+ :direct-member :manager]])
+ (transform-permission (parse-data-schema [:permission :member [:+ :direct-member :manager]]))
  := '[[(member ?o ?u)
        (or-join [?o ?u]
                 (direct-member ?o ?u)
                 (manager ?o ?u))]]
 
- (transform-permission [:permission :member [:& :direct-member :manager]])
+ (transform-permission (parse-data-schema [:permission :member [:& :direct-member :manager]]))
  := '[[(member ?o ?u)
        (direct-member ?o ?u)
        (manager ?o ?u)]]
 
- (transform-permission [:permission :member [:- :direct-member :banned]])
+ (transform-permission (parse-data-schema [:permission :member [:- :direct-member :banned]]))
  := '[[(member ?o ?u)
        (direct-member ?o ?u)
        (not (banned ?o ?u))]]
 
- (transform-permission [:permission :view [:+ :viewer :viewer->owned-account]])
+ (transform-permission (parse-data-schema [:permission :view [:+ :viewer :viewer->owned-account]]))
  := '[[(view ?o ?u)
        (or-join [?o ?u]
                 (viewer ?o ?u)
                 (and (viewer ?o ?s)
                      (owned-account ?s ?u)))]]
 
- (transform-permission [:permission :visit [:+ :vip [:- :member :banned]]])
+ (transform-permission (parse-data-schema [:permission :visit [:+ :vip [:- :member :banned]]]))
  := '[[(visit ?o ?u)
        (or-join [?o ?u]
                 (vip ?o ?u)
@@ -271,7 +282,7 @@
                  (member ?o ?u)
                  (not (banned ?o ?u))))]]
 
- (transform-permission [:permission :party [:- [:+ :vip :member] :banned]])
+ (transform-permission (parse-data-schema [:permission :party [:- [:+ :vip :member] :banned]]))
  := '[[(party ?o ?u)
        (or-join [?o ?u]
                 (vip ?o ?u)
@@ -287,5 +298,81 @@
   (assert (= kw :definition))
   (mapcat #(transform-clause definition-id %) clauses))
 
+(defn make-permission-transformer [kw]
+  (fn [& args]
+    (into [kw]
+          (map (fn [x]
+                 (if (keyword? x)
+                   (parse-permission-subject x)
+                   x)))
+          args)))
+
+(defn make-relation-transformer [kw]
+  (fn [& args]
+    (into [kw]
+          (map (fn [x]
+                 (if (keyword? x)
+                   (parse-relation-subject x)
+                   x)))
+          args)))
+
+(defn parse-data-schema [schema]
+  (->> schema
+       (insta/transform
+        {:+ (make-permission-transformer :+)
+         :- (make-permission-transformer :-)
+         :& (make-permission-transformer :&)
+         :| (make-relation-transformer :|)
+         :permission (fn [name & args]
+                       (into [:permission name]
+                             (map (fn [x]
+                                    (if (keyword? x)
+                                      (parse-permission-subject x)
+                                      x)))
+                             args))
+         :relation (fn [name & args]
+                     (into [:relation name]
+                           (map (fn [x]
+                                  (if (keyword? x)
+                                    (parse-relation-subject x)
+                                    x)))
+                           args))})))
+
+(defn parse-text-schema [schema]
+  (->>
+   (insta/parse parser/zed schema)
+   (insta/transform
+     {:type-wildcard (fn [] [:type-wildcard true])
+      :specific-type-reference
+      (fn [& args]
+        (let [{:keys [type-name relation-name type-wildcard]} (into {} args)]
+          (cond-> {:ns (keywordize type-name)}
+            relation-name (assoc :rel (keywordize relation-name))
+            type-wildcard (assoc :wildcard type-wildcard))))
+      :identifier (fn [ident]
+                    {:rel (keywordize ident)})
+      :relation (fn [name & args]
+                  [:relation (keywordize name)
+                   (if (< 1 (count args))
+                     (into [:|] args)
+                     (first args))])
+      :permission (fn [name expr]
+                    [:permission (keywordize name) expr])
+      :union-expression (fn [& args]
+                          (into [:+] args))
+      :exclusion-expression (fn [& args]
+                              (into [:-] args))
+      :intersect-expression (fn [& args]
+                              (into [:&] args))
+      :definition (fn [name & args]
+                    (into [:definition (keywordize name)] args))
+      ;; TODO add proper support to nested arrow expression
+      :arrow-expression (fn [left right]
+                          (assoc left
+                                 :arrow (:rel right)))})
+   (rest)
+   (into [])))
+
 (defn transform-schema [schema]
-  (mapcat transform-definition schema))
+  (->> schema
+       (mapcat transform-definition)))

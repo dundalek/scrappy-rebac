@@ -12,7 +12,18 @@
   document:seconddoc#reader@user:alice
   document:firstdoc#reader@user:*")
 
-(def schema
+(def text-schema
+  "definition user {}
+
+   definition document {
+     relation writer: user
+     relation reader: user | user:*
+
+     permission edit = writer
+     permission view = reader + edit
+   }")
+
+(def data-schema
   [[:definition :user]
 
    [:definition :document
@@ -24,7 +35,8 @@
 
 (def conn (rd/make-connection))
 
-(def rules (core/transform-schema schema))
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
 (def datoms (core/parse-tuples relationships))
 
 (d/transact conn {:tx-data rd/db-schema})
@@ -40,6 +52,9 @@
 (def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (users-for-relation "document:firstdoc#view")
  := #{"user:tom" "user:fred" "user:alice" "user:somerandomuser"}
 

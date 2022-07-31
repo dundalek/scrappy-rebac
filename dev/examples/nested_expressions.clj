@@ -2,8 +2,8 @@
   (:require
    [datomic.client.api :as d]
    [hyperfiddle.rcf :as rcf]
-   [rebac.datomic :as rd]
-   [rebac.core :as core]))
+   [rebac.core :as core]
+   [rebac.datomic :as rd]))
 
 (def relationships
   "group:club#vip@user:alice
@@ -13,7 +13,18 @@
    group:club#banned@user:eve
    group:club#banned@user:bob")
 
-(def schema
+(def text-schema
+  "definition user {}
+   definition group {
+     relation member: user
+     relation vip: user
+     relation banned: user
+
+     permission visit = vip + (member - banned)
+     permission party = (vip + member) - banned
+   }")
+
+(def data-schema
   [[:definition :user]
    [:definition :group
 
@@ -26,7 +37,8 @@
 
 (def conn (rd/make-connection))
 
-(def rules (core/transform-schema schema))
+(def rules (-> (core/parse-data-schema data-schema)
+               (core/transform-schema)))
 (def datoms (core/parse-tuples relationships))
 
 (d/transact conn {:tx-data rd/db-schema})
@@ -40,6 +52,9 @@
 (def allowed? (partial rd/allowed? db rules))
 
 (rcf/tests
+ (core/parse-text-schema text-schema)
+ := (core/parse-data-schema data-schema)
+
  (users-for-relation "group:club#visit")
  := #{"user:alice" "user:bob" "user:tom"}
 
