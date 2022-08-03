@@ -56,14 +56,14 @@
      :object-rel :reader
      :wildcard :user})
 
-(defn parse-tuples [s]
-  (let [tuples (->> (str/split-lines s)
-                    (map (comp parse-tuple str/trim)))
-        entities (->> tuples
-                      (mapcat (juxt :object :subject))
-                      (remove nil?)
-                      (distinct))
-        id-map (zipmap entities (iterate dec -1))
+(defn tuples->entities [tuples]
+  (->> tuples
+       (mapcat (juxt :object :subject))
+       (remove nil?)
+       (distinct)))
+
+(defn tuples+entities->datoms [{:keys [tuples entities]}]
+  (let [id-map (zipmap entities (iterate dec -1))
         entity-datoms (->> id-map
                            (map (fn [[entity id]]
                                   (assoc entity :db/id id))))
@@ -74,9 +74,22 @@
                                           (not wildcard) (update :subject id-map)))))]
     (concat entity-datoms relationship-datoms)))
 
+(defn transform-tuples [tuples]
+  (let [entities (tuples->entities tuples)]
+    (tuples+entities->datoms {:tuples tuples
+                              :entities entities})))
+
+(defn read-tuples [s]
+  (->> (str/split-lines s)
+       (map (comp parse-tuple str/trim))))
+
+(defn parse-tuples [s]
+  (->> (read-tuples s)
+       (transform-tuples)))
+
 (rcf/tests
  (parse-tuples "document:seconddoc#reader@user:tom
-                 document:seconddoc#reader@user:alice")
+                document:seconddoc#reader@user:alice")
  := '({:ns :document, :id :seconddoc, :db/id -1}
       {:ns :user, :id :tom, :db/id -2}
       {:ns :user, :id :alice, :db/id -3}
@@ -163,7 +176,7 @@
 
 (rcf/tests
  (apply transform-relation (parse-data-schema
-                             [:document [:relation :reader [:| :user :user:*]]]))
+                            [:document [:relation :reader [:| :user :user:*]]]))
  := '[[(reader ?o ?u)
        (or-join [?o ?u]
                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
@@ -342,34 +355,34 @@
   (->>
    (insta/parse parser/zed schema)
    (insta/transform
-     {:type-wildcard (fn [] [:type-wildcard true])
-      :specific-type-reference
-      (fn [& args]
-        (let [{:keys [type-name relation-name type-wildcard]} (into {} args)]
-          (cond-> {:ns (keywordize type-name)}
-            relation-name (assoc :rel (keywordize relation-name))
-            type-wildcard (assoc :wildcard type-wildcard))))
-      :identifier (fn [ident]
-                    {:rel (keywordize ident)})
-      :relation (fn [name & args]
-                  [:relation (keywordize name)
-                   (if (< 1 (count args))
-                     (into [:|] args)
-                     (first args))])
-      :permission (fn [name expr]
-                    [:permission (keywordize name) expr])
-      :union-expression (fn [& args]
-                          (into [:+] args))
-      :exclusion-expression (fn [& args]
-                              (into [:-] args))
-      :intersect-expression (fn [& args]
-                              (into [:&] args))
-      :definition (fn [name & args]
-                    (into [:definition (keywordize name)] args))
+    {:type-wildcard (fn [] [:type-wildcard true])
+     :specific-type-reference
+     (fn [& args]
+       (let [{:keys [type-name relation-name type-wildcard]} (into {} args)]
+         (cond-> {:ns (keywordize type-name)}
+           relation-name (assoc :rel (keywordize relation-name))
+           type-wildcard (assoc :wildcard type-wildcard))))
+     :identifier (fn [ident]
+                   {:rel (keywordize ident)})
+     :relation (fn [name & args]
+                 [:relation (keywordize name)
+                  (if (< 1 (count args))
+                    (into [:|] args)
+                    (first args))])
+     :permission (fn [name expr]
+                   [:permission (keywordize name) expr])
+     :union-expression (fn [& args]
+                         (into [:+] args))
+     :exclusion-expression (fn [& args]
+                             (into [:-] args))
+     :intersect-expression (fn [& args]
+                             (into [:&] args))
+     :definition (fn [name & args]
+                   (into [:definition (keywordize name)] args))
       ;; TODO add proper support to nested arrow expression
-      :arrow-expression (fn [left right]
-                          (assoc left
-                                 :arrow (:rel right)))})
+     :arrow-expression (fn [left right]
+                         (assoc left
+                                :arrow (:rel right)))})
    (rest)
    (into [])))
 

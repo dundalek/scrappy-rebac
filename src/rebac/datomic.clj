@@ -70,10 +70,8 @@
                 (str (name ns) ":" (name id))))
          (set))))
 
-(defn allowed? [db rules object permission subject]
-  (let [object (-> (core/parse-object object) :object)
-        subject (-> (core/parse-object subject) :object)
-        rule-symbol (core/object-rule-symbol (keyword permission))
+(defn allowed-raw? [db rules object permission subject]
+  (let [rule-symbol (core/object-rule-symbol permission)
         query (into
                '[:find ?s
                  :in $ %
@@ -84,3 +82,9 @@
                 ['?s :id (:id subject)]
                 (list rule-symbol '?o '?s)])]
     (some? (seq (d/q query db rules)))))
+
+(defn allowed? [db rules object permission subject]
+  (let [object (-> (core/parse-object object) :object)
+        subject (-> (core/parse-object subject) :object)
+        permission (keyword permission)]
+    (allowed-raw? db rules object permission subject)))
