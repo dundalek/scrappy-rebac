@@ -81,6 +81,7 @@
 
 (defn read-tuples [s]
   (->> (str/split-lines s)
+       (remove str/blank?)
        (map (comp parse-tuple str/trim))))
 
 (defn parse-tuples [s]

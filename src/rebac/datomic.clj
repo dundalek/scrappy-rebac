@@ -70,17 +70,20 @@
                 (str (name ns) ":" (name id))))
          (set))))
 
+(defn allowed-query [object permission subject]
+  (let [rule-symbol (core/object-rule-symbol permission)]
+    (into
+     '[:find ?s
+       :in $ %
+       :where]
+     [['?o :ns (:ns object)]
+      ['?o :id (:id object)]
+      ['?s :ns (:ns subject)]
+      ['?s :id (:id subject)]
+      (list rule-symbol '?o '?s)])))
+
 (defn allowed-raw? [db rules object permission subject]
-  (let [rule-symbol (core/object-rule-symbol permission)
-        query (into
-               '[:find ?s
-                 :in $ %
-                 :where]
-               [['?o :ns (:ns object)]
-                ['?o :id (:id object)]
-                ['?s :ns (:ns subject)]
-                ['?s :id (:id subject)]
-                (list rule-symbol '?o '?s)])]
+  (let [query (allowed-query object permission subject)]
     (some? (seq (d/q query db rules)))))
 
 (defn allowed? [db rules object permission subject]
