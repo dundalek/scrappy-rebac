@@ -1,6 +1,37 @@
 (ns rebac.xtdb
   (:require
-   [rebac.core :as core]))
+   [rebac.core :as core]
+   [xtdb.api :as xt]))
+
+(defn relation-keyword [rel]
+  (keyword "rel" (name rel)))
+
+(defn transform-tuples [tuples]
+  (let [entities (core/tuples->entities tuples)
+        id-map (zipmap entities (iterate dec -1))
+        rels (reduce
+              (fn [m {:keys [object object-rel subject]}]
+                (let [rel (relation-keyword object-rel)
+                      object-id (id-map object)
+                      subject-id (id-map subject)]
+                  (update-in m [subject-id rel]
+                             (fnil conj #{})
+                             object-id)))
+              {}
+              tuples)
+        documents (for [entity entities]
+                    (let [id (id-map entity)]
+                      (-> entity
+                          (merge (get rels id))
+                          (assoc :xt/id id))))
+        operations (map (fn [x]
+                          [::xt/put x])
+                        documents)]
+    operations))
+
+(defn parse-tuples [s]
+  (->> (core/read-tuples s)
+       (transform-tuples)))
 
 (defn transform-relation-subject [{:keys [?o ?u object subject]}]
   (let [?r '?r
@@ -29,7 +60,7 @@
       :else
       (list 'and
             [?o :ns (:ns object)]
-            [?u (keyword "rel" (name (:rel object))) ?o]
+            [?u (relation-keyword (:rel object)) ?o]
             [?u :ns (:ns subject)]))))
 
 (defn transform-schema [schema]

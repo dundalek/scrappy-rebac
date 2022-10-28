@@ -53,18 +53,18 @@
        (direct-member ?o ?u)
        (not (banned ?o ?u))]])
 
-#_(def datoms (core/parse-tuples relationships))
+(def operations (rxt/parse-tuples relationships))
 
-(def operations
-  (->>
-   [{:ns :group, :id :test, :xt/id -1}
-    {:ns :user, :id :alice, :xt/id -2
-     :rel/direct-member #{-1}}
-    {:ns :user, :id :eve, :xt/id -3
-     :rel/direct-member #{-1}
-     :rel/banned #{-1}}]
-   (map (fn [x]
-          [::xt/put x]))))
+#_(def operations
+    (->>
+     [{:ns :group, :id :test, :xt/id -1}
+      {:ns :user, :id :alice, :xt/id -2
+       :rel/direct-member #{-1}}
+      {:ns :user, :id :eve, :xt/id -3
+       :rel/direct-member #{-1}
+       :rel/banned #{-1}}]
+     (map (fn [x]
+            [::xt/put x]))))
 
 (xt/submit-tx node operations)
 
