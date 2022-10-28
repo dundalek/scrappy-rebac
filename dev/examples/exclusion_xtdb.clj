@@ -2,6 +2,7 @@
   (:require
    [hyperfiddle.rcf :as rcf]
    [rebac.core :as core]
+   [rebac.xtdb :as rxt]
    [xtdb.api :as xt]))
 
 (def relationships
@@ -30,27 +31,27 @@
 
 (def node (xt/start-node {}))
 
-#_(def rules (-> (core/parse-data-schema data-schema)
-                 (core/transform-schema)))
+(def rules (-> (core/parse-data-schema data-schema)
+               (rxt/transform-schema)))
 
-(def rules
-  '[[(direct-member ?o ?u)
-     (or-join
-      [?o ?u]
-      (and
-       [?o :ns :group]
-       [?u :rel/direct-member ?o]
-       [?u :ns :user]))]
-    [(banned ?o ?u)
-     (or-join
-      [?o ?u]
-      (and
-       [?o :ns :group]
-       [?u :rel/banned ?o]
-       [?u :ns :user]))]
-    [(member ?o ?u)
-     (direct-member ?o ?u)
-     (not (banned ?o ?u))]])
+#_(def rules
+    '[[(direct-member ?o ?u)
+       (or-join
+        [?o ?u]
+        (and
+         [?o :ns :group]
+         [?u :rel/direct-member ?o]
+         [?u :ns :user]))]
+      [(banned ?o ?u)
+       (or-join
+        [?o ?u]
+        (and
+         [?o :ns :group]
+         [?u :rel/banned ?o]
+         [?u :ns :user]))]
+      [(member ?o ?u)
+       (direct-member ?o ?u)
+       (not (banned ?o ?u))]])
 
 #_(def datoms (core/parse-tuples relationships))
 

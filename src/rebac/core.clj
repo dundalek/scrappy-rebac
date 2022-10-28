@@ -169,11 +169,12 @@
     [[(list (object-rule-symbol relation-id) ?o ?u)
       (concat (list 'or-join [?o ?u])
               (->> subjects
-                   (map #(transform-relation-subject
+                   (map (fn [subject]
                           {:?o ?o
                            :?u ?u
                            :object object
-                           :subject %}))))]]))
+                           :subject subject}))
+                   (map transform-relation-subject)))]]))
 
 (rcf/tests
  (apply transform-relation (parse-data-schema
@@ -388,5 +389,6 @@
    (into [])))
 
 (defn transform-schema [schema]
-  (->> schema
-       (mapcat transform-definition)))
+  (into []
+        (mapcat transform-definition)
+        schema))
