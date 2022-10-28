@@ -1,7 +1,6 @@
 (ns examples.exclusion-xtdb
   (:require
    [hyperfiddle.rcf :as rcf]
-   [rebac.datomic :as rd]
    [rebac.core :as core]
    [xtdb.api :as xt]))
 
@@ -71,9 +70,6 @@
 
 (def db (xt/db node))
 
-(defn users-for-relation [relation]
-  (rd/query-relation-users db rules relation))
-
 (defn allowed-query [object permission subject]
   (let [rule-symbol (core/object-rule-symbol permission)]
     {:find '[?s]
@@ -83,6 +79,20 @@
              ['?s :id (:id subject)]
              (list rule-symbol '?o '?s)]}))
 
+(defn xtdb-query-relation-users [db rules relation]
+  (let [{:keys [object rel]} (core/parse-object relation)
+        {:keys [ns id]} object
+        rule-symbol (core/object-rule-symbol rel)
+        query {:find '[(pull ?u [:id :ns])]
+               :where [['?o :ns ns]
+                       ['?o :id id]
+                       (list rule-symbol '?o '?u)]
+               :rules rules}]
+    (->> (xt/q db query)
+         (map (fn [[{:keys [id ns]}]]
+                (str (name ns) ":" (name id))))
+         (set))))
+
 (defn xtdb-allowed? [db rules object permission subject]
   (let [object (-> (core/parse-object object) :object)
         subject (-> (core/parse-object subject) :object)
@@ -91,17 +101,20 @@
                   (assoc :rules rules))]
     (some? (seq (xt/q db query)))))
 
+(defn users-for-relation [relation]
+  (xtdb-query-relation-users db rules relation))
+
 (def allowed? (partial xtdb-allowed? db rules))
 
 (rcf/tests
  (core/parse-text-schema text-schema)
  := (core/parse-data-schema data-schema)
 
- ; (users-for-relation "group:test#direct-member")
- ; := #{"user:alice" "user:eve"}
- ;
- ; (users-for-relation "group:test#member")
- ; := #{"user:alice"}
+ (users-for-relation "group:test#direct-member")
+ := #{"user:alice" "user:eve"}
+
+ (users-for-relation "group:test#member")
+ := #{"user:alice"}
 
  (allowed? "group:test" "member" "user:alice")
  := true
