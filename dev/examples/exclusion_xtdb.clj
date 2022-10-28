@@ -39,14 +39,14 @@
       [?o ?u]
       (and
        [?o :ns :group]
-       [?o :rel/direct-member ?u]
+       [?u :rel/direct-member ?o]
        [?u :ns :user]))]
     [(banned ?o ?u)
      (or-join
       [?o ?u]
       (and
        [?o :ns :group]
-       [?o :rel/banned ?u]
+       [?u :rel/banned ?o]
        [?u :ns :user]))]
     [(member ?o ?u)
      (direct-member ?o ?u)
@@ -56,11 +56,12 @@
 
 (def operations
   (->>
-   [{:ns :group, :id :test, :xt/id -1
-     :rel/direct-member #{-2 -3}
-     :rel/banned #{-3}}
-    {:ns :user, :id :alice, :xt/id -2}
-    {:ns :user, :id :eve, :xt/id -3}]
+   [{:ns :group, :id :test, :xt/id -1}
+    {:ns :user, :id :alice, :xt/id -2
+     :rel/direct-member #{-1}}
+    {:ns :user, :id :eve, :xt/id -3
+     :rel/direct-member #{-1}
+     :rel/banned #{-1}}]
    (map (fn [x]
           [::xt/put x]))))
 
