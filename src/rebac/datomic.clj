@@ -56,19 +56,14 @@
      :rules rules}))
 
 (defn query-relation-users [db rules relation]
-  (let [{:keys [object rel]} (core/parse-object relation)
-        {:keys [ns id]} object
-        rule-symbol (core/object-rule-symbol rel)
-        query (into
-               '[:find (pull ?u [:id :ns])
-                 :in $ %
-                 :where]
-               [['?o :ns ns]
-                ['?o :id id]
-                (list rule-symbol '?o '?u)])]
+  (let [query (into
+               [:find (datalog/query-relation-users-find)
+                :in '$ '%
+                :where]
+               (datalog/query-relation-users-where relation))]
     (->> (d/q query db rules)
-         (map (fn [[{:keys [id ns]}]]
-                (str (name ns) ":" (name id))))
+         (map (fn [[object]]
+                (core/object->str object)))
          (set))))
 
 (defn allowed-query [where]

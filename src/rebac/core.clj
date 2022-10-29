@@ -26,6 +26,13 @@
  (parse-object "user:an_eng_manager")
  := {:object {:ns :user :id :an-eng-manager}})
 
+(defn object->str [{:keys [id ns]}]
+  (str (name ns) ":" (name id)))
+
+(rcf/tests
+ (object->str {:ns :user :id :tom})
+ := "user:tom")
+
 (defn parse-tuple [tuple]
   (let [[object subject] (->> (str/split tuple #"@" 2)
                               (map parse-object))

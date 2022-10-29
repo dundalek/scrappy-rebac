@@ -15,3 +15,14 @@
         subject (-> (core/parse-object subject) :object)
         permission (keyword permission)]
     (allowed-where-parsed object permission subject)))
+
+(defn query-relation-users-find []
+  '(pull ?u [:id :ns]))
+
+(defn query-relation-users-where [relation]
+  (let [{:keys [object rel]} (core/parse-object relation)
+        {:keys [ns id]} object
+        rule-symbol (core/object-rule-symbol rel)]
+    [['?o :ns ns]
+     ['?o :id id]
+     (list rule-symbol '?o '?u)]))

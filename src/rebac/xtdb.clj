@@ -70,17 +70,12 @@
     (core/transform-schema schema)))
 
 (defn query-relation-users [db rules relation]
-  (let [{:keys [object rel]} (core/parse-object relation)
-        {:keys [ns id]} object
-        rule-symbol (core/object-rule-symbol rel)
-        query {:find '[(pull ?u [:id :ns])]
-               :where [['?o :ns ns]
-                       ['?o :id id]
-                       (list rule-symbol '?o '?u)]
+  (let [query {:find [(datalog/query-relation-users-find)]
+               :where (datalog/query-relation-users-where relation)
                :rules rules}]
     (->> (xt/q db query)
-         (map (fn [[{:keys [id ns]}]]
-                (str (name ns) ":" (name id))))
+         (map (fn [[object]]
+                (core/object->str object)))
          (set))))
 
 (defn allowed? [db rules object permission subject]
