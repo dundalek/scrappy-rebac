@@ -45,16 +45,6 @@
         conn (d/connect client db-args)]
     conn))
 
-(defn make-test-connection [{:keys [schema relationships]}]
-  (let [rules (-> (core/parse-data-schema schema)
-                  (core/transform-schema))
-        datoms (core/parse-tuples relationships)
-        conn (make-connection)]
-    (d/transact conn {:tx-data db-schema})
-    (d/transact conn {:tx-data datoms})
-    {:conn conn
-     :rules rules}))
-
 (defn query-relation-users [db rules relation]
   (let [query (into
                [:find (datalog/query-relation-users-find)
@@ -80,3 +70,27 @@
 (defn allowed? [db rules object permission subject]
   (let [query (allowed-query (datalog/allowed-where object permission subject))]
     (some? (seq (d/q query db rules)))))
+
+(defn make-connection-with-test-config [{:keys [schema relationships assertions] :as _config}]
+  (let [conn (make-connection)
+        rules (-> (core/parse-text-schema schema)
+                  (core/transform-schema))
+        tuples (core/read-tuples relationships)
+        ;; Insert entitites from assertions without relationships
+        ;; to compensate for a close-world system.
+        true-assertion-tuples (->> assertions :assertTrue (map core/parse-tuple))
+        false-assertion-tuples (->> assertions :assertFalse (map core/parse-tuple))
+        entities (->> (concat
+                       tuples
+                       true-assertion-tuples
+                       false-assertion-tuples)
+                      (core/tuples->entities))
+        datoms (core/tuples+entities->datoms {:tuples tuples
+                                              :entities entities})
+
+        _ (d/transact conn {:tx-data db-schema})
+        _ (d/transact conn {:tx-data datoms})
+        db (d/db conn)
+        allowed? (partial allowed-raw? db rules)]
+    {:allowed? allowed?}))
+

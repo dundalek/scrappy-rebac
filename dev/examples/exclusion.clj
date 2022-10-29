@@ -38,8 +38,6 @@
 (d/transact conn {:tx-data rd/db-schema})
 (d/transact conn {:tx-data datoms})
 
-(d/transact conn {:tx-data [{:ns :user :id :notroot}]})
-
 (def db (d/db conn))
 
 (defn users-for-relation [relation]
