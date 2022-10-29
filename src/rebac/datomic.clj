@@ -1,7 +1,8 @@
 (ns rebac.datomic
   (:require
    [datomic.client.api :as d]
-   [rebac.core :as core]))
+   [rebac.core :as core]
+   [rebac.datalog :as datalog]))
 
 (def db-schema
   [{:db/ident :object
@@ -70,24 +71,17 @@
                 (str (name ns) ":" (name id))))
          (set))))
 
-(defn allowed-query [object permission subject]
-  (let [rule-symbol (core/object-rule-symbol permission)]
-    (into
-     '[:find ?s
-       :in $ %
-       :where]
-     [['?o :ns (:ns object)]
-      ['?o :id (:id object)]
-      ['?s :ns (:ns subject)]
-      ['?s :id (:id subject)]
-      (list rule-symbol '?o '?s)])))
+(defn allowed-query [where]
+  (into
+   '[:find ?s
+     :in $ %
+     :where]
+   where))
 
 (defn allowed-raw? [db rules object permission subject]
-  (let [query (allowed-query object permission subject)]
+  (let [query (allowed-query (datalog/allowed-where-parsed object permission subject))]
     (some? (seq (d/q query db rules)))))
 
 (defn allowed? [db rules object permission subject]
-  (let [object (-> (core/parse-object object) :object)
-        subject (-> (core/parse-object subject) :object)
-        permission (keyword permission)]
-    (allowed-raw? db rules object permission subject)))
+  (let [query (allowed-query (datalog/allowed-where object permission subject))]
+    (some? (seq (d/q query db rules)))))

@@ -1,6 +1,7 @@
 (ns rebac.xtdb
   (:require
    [rebac.core :as core]
+   [rebac.datalog :as datalog]
    [xtdb.api :as xt]))
 
 (defn relation-keyword [rel]
@@ -68,15 +69,6 @@
   (with-redefs [core/transform-relation-subject transform-relation-subject]
     (core/transform-schema schema)))
 
-(defn allowed-query [object permission subject]
-  (let [rule-symbol (core/object-rule-symbol permission)]
-    {:find '[?s]
-     :where [['?o :ns (:ns object)]
-             ['?o :id (:id object)]
-             ['?s :ns (:ns subject)]
-             ['?s :id (:id subject)]
-             (list rule-symbol '?o '?s)]}))
-
 (defn query-relation-users [db rules relation]
   (let [{:keys [object rel]} (core/parse-object relation)
         {:keys [ns id]} object
@@ -92,9 +84,7 @@
          (set))))
 
 (defn allowed? [db rules object permission subject]
-  (let [object (-> (core/parse-object object) :object)
-        subject (-> (core/parse-object subject) :object)
-        permission (keyword permission)
-        query (-> (allowed-query object permission subject)
-                  (assoc :rules rules))]
+  (let [query {:find '[?s]
+               :where (datalog/allowed-where object permission subject)
+               :rules rules}]
     (some? (seq (xt/q db query)))))
