@@ -67,3 +67,34 @@
   ;; TODO: refactor without with-redefs hack
   (with-redefs [core/transform-relation-subject transform-relation-subject]
     (core/transform-schema schema)))
+
+(defn allowed-query [object permission subject]
+  (let [rule-symbol (core/object-rule-symbol permission)]
+    {:find '[?s]
+     :where [['?o :ns (:ns object)]
+             ['?o :id (:id object)]
+             ['?s :ns (:ns subject)]
+             ['?s :id (:id subject)]
+             (list rule-symbol '?o '?s)]}))
+
+(defn query-relation-users [db rules relation]
+  (let [{:keys [object rel]} (core/parse-object relation)
+        {:keys [ns id]} object
+        rule-symbol (core/object-rule-symbol rel)
+        query {:find '[(pull ?u [:id :ns])]
+               :where [['?o :ns ns]
+                       ['?o :id id]
+                       (list rule-symbol '?o '?u)]
+               :rules rules}]
+    (->> (xt/q db query)
+         (map (fn [[{:keys [id ns]}]]
+                (str (name ns) ":" (name id))))
+         (set))))
+
+(defn allowed? [db rules object permission subject]
+  (let [object (-> (core/parse-object object) :object)
+        subject (-> (core/parse-object subject) :object)
+        permission (keyword permission)
+        query (-> (allowed-query object permission subject)
+                  (assoc :rules rules))]
+    (some? (seq (xt/q db query)))))

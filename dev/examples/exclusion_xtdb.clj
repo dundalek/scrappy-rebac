@@ -72,41 +72,10 @@
 
 (def db (xt/db node))
 
-(defn allowed-query [object permission subject]
-  (let [rule-symbol (core/object-rule-symbol permission)]
-    {:find '[?s]
-     :where [['?o :ns (:ns object)]
-             ['?o :id (:id object)]
-             ['?s :ns (:ns subject)]
-             ['?s :id (:id subject)]
-             (list rule-symbol '?o '?s)]}))
-
-(defn xtdb-query-relation-users [db rules relation]
-  (let [{:keys [object rel]} (core/parse-object relation)
-        {:keys [ns id]} object
-        rule-symbol (core/object-rule-symbol rel)
-        query {:find '[(pull ?u [:id :ns])]
-               :where [['?o :ns ns]
-                       ['?o :id id]
-                       (list rule-symbol '?o '?u)]
-               :rules rules}]
-    (->> (xt/q db query)
-         (map (fn [[{:keys [id ns]}]]
-                (str (name ns) ":" (name id))))
-         (set))))
-
-(defn xtdb-allowed? [db rules object permission subject]
-  (let [object (-> (core/parse-object object) :object)
-        subject (-> (core/parse-object subject) :object)
-        permission (keyword permission)
-        query (-> (allowed-query object permission subject)
-                  (assoc :rules rules))]
-    (some? (seq (xt/q db query)))))
-
 (defn users-for-relation [relation]
-  (xtdb-query-relation-users db rules relation))
+  (rxt/query-relation-users db rules relation))
 
-(def allowed? (partial xtdb-allowed? db rules))
+(def allowed? (partial rxt/allowed? db rules))
 
 (rcf/tests
  (core/parse-text-schema text-schema)
