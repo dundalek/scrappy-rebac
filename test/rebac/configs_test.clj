@@ -8,7 +8,7 @@
    [rebac.xtdb :as rxt]))
 
 #_(defn fixture-files []
-    (->> (file-seq (io/file "/home/me/dl/git/spicedb/internal/services/testconfigs"))
+    (->> (file-seq (io/file "vendor/spicedb/internal/services/testconfigs"))
          (filter (fn [f] (re-find #"\.yaml" (.getName f))))))
 
 (defn datomic-fixture-files []
@@ -43,7 +43,7 @@
     "wildcardnested.yaml"
     "wildcardwithintersection.yaml"
     "wildcardwithrightsideexclusion.yaml"]
-   (map #(io/file (str "/home/me/dl/git/spicedb/internal/services/testconfigs/" %)))))
+   (map #(io/file (str "vendor/spicedb/internal/services/testconfigs/" %)))))
 
 (deftest datomic-testconfigs
   (doseq [f (datomic-fixture-files)]
@@ -100,7 +100,7 @@
     ; "wildcardnested.yaml"]
     ; "wildcardwithintersection.yaml"]
     ; "wildcardwithrightsideexclusion.yaml"]
-   (map #(io/file (str "/home/me/dl/git/spicedb/internal/services/testconfigs/" %)))))
+   (map #(io/file (str "vendor/spicedb/internal/services/testconfigs/" %)))))
 
 (deftest xtdb-testconfigs
 

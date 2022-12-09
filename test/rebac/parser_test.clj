@@ -21,7 +21,7 @@
   (str expected-fixtures-path "/" (.getName input-file) ".expected.edn"))
 
 (defn fixture-files []
-  (->> (file-seq (io/file "/home/me/dl/git/spicedb/pkg/schemadsl/parser/tests"))
+  (->> (file-seq (io/file "vendor/spicedb/pkg/schemadsl/parser/tests"))
        (filter (fn [f] (re-find #"\.zed$" (.getName f))))))
 
 (deftest parser-test
