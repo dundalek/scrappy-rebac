@@ -1,6 +1,6 @@
 {:deps {datascript/datascript {:mvn/version "1.3.13"}
         com.hyperfiddle/rcf {:mvn/version "20220405"}
-        com.datomic/dev-local {:local/root "/home/me/Downloads/cognitect-dev-tools-0.9.72/dev-local-1.0.243/dev-local-1.0.243.jar"}
+        com.datomic/dev-local {:local/root "vendor/cognitect-dev-tools-0.9.72/dev-local-1.0.243/dev-local-1.0.243.jar"}
         instaparse/instaparse {:mvn/version "1.4.12"}
         clj-commons/clj-yaml {:mvn/version "0.7.108"}
         com.xtdb/xtdb-core {:mvn/version "1.22.1"}}
