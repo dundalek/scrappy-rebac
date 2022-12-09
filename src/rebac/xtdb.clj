@@ -34,12 +34,12 @@
   (->> (core/read-tuples s)
        (transform-tuples)))
 
-(defn transform-relation-subject [{:keys [?o ?u object subject]}]
+(defn transform-relation-subject [{:keys [?o ?u object subject] :as relation}]
   (let [?r '?r
         ?s '?s]
     (cond
       (:wildcard subject)
-      (throw (ex-info "Not implemented yet!" {}))
+      (throw (ex-info (str "Not implemented yet!" {:relation relation}) {}))
       #_(list 'and
               [?r :object ?o]
               [?o :ns (:ns object)]
@@ -48,7 +48,7 @@
               [?u :ns (:ns subject)])
 
       (:rel subject)
-      (throw (ex-info "Not implemented yet!" {}))
+      (throw (ex-info (str "Not implemented yet!" {:relation relation}) {}))
       #_(list 'and
               [?r :object ?o]
               [?o :ns (:ns object)]
@@ -78,8 +78,25 @@
                 (core/object->str object)))
          (set))))
 
+(defn allowed-raw? [db rules object permission subject]
+  (let [query {:find '[?s]
+               :where (datalog/allowed-where-parsed object permission subject)
+               :rules rules}]
+    (some? (seq (xt/q db query)))))
+
 (defn allowed? [db rules object permission subject]
   (let [query {:find '[?s]
                :where (datalog/allowed-where object permission subject)
                :rules rules}]
     (some? (seq (xt/q db query)))))
+
+(defn make-connection-with-test-config [{:keys [schema relationships assertions] :as _config}]
+  (let [node (xt/start-node {})
+        rules (-> (core/parse-text-schema schema)
+                  (transform-schema))
+        operations (parse-tuples relationships)
+        _ (xt/submit-tx node operations)
+        _ (xt/sync node)
+        db (xt/db node)
+        allowed? (partial allowed-raw? db rules)]
+    {:allowed? allowed?}))
