@@ -1,5 +1,6 @@
 (ns rebac.xtdb
   (:require
+   [hyperfiddle.rcf :as rcf]
    [rebac.core :as core]
    [rebac.datalog :as datalog]
    [xtdb.api :as xt]))
@@ -7,17 +8,25 @@
 (defn relation-keyword [rel]
   (keyword "rel" (name rel)))
 
-(defn transform-tuples [tuples]
-  (let [entities (core/tuples->entities tuples)
-        id-map (zipmap entities (iterate dec -1))
+(defn wildcard-keyword [rel]
+  (keyword "wildcard" (name rel)))
+
+(defn tuples+entities->operations [{:keys [tuples entities]}]
+  (let [id-map (zipmap entities (iterate dec -1))
         rels (reduce
-              (fn [m {:keys [object object-rel subject]}]
-                (let [rel (relation-keyword object-rel)
-                      object-id (id-map object)
-                      subject-id (id-map subject)]
-                  (update-in m [subject-id rel]
-                             (fnil conj #{})
-                             object-id)))
+              (fn [m {:keys [object object-rel subject wildcard]}]
+                (if wildcard
+                  (let [object-id (id-map object)
+                        attr (wildcard-keyword object-rel)]
+                    (update-in m [object-id attr]
+                               (fnil conj #{})
+                               wildcard))
+                  (let [subject-id (id-map subject)
+                        rel (relation-keyword object-rel)
+                        object-id (id-map object)]
+                    (update-in m [subject-id rel]
+                               (fnil conj #{})
+                               object-id))))
               {}
               tuples)
         documents (for [entity entities]
@@ -30,39 +39,89 @@
                         documents)]
     operations))
 
+(defn transform-tuples [tuples]
+  (let [entities (core/tuples->entities tuples)]
+    (tuples+entities->operations {:tuples tuples
+                                  :entities entities})))
+
 (defn parse-tuples [s]
   (->> (core/read-tuples s)
        (transform-tuples)))
+
+(rcf/tests
+ (parse-tuples "document:seconddoc#reader@user:tom
+                document:seconddoc#reader@user:alice")
+ := '([:xtdb.api/put {:ns :document, :id :seconddoc, :xt/id -1}]
+      [:xtdb.api/put {:ns :user, :id :tom, :rel/reader #{-1}, :xt/id -2}]
+      [:xtdb.api/put {:ns :user, :id :alice, :rel/reader #{-1}, :xt/id -3}])
+
+ (parse-tuples "document:firstdoc#reader@user:*")
+ := '([:xtdb.api/put {:ns :document, :id :firstdoc, :wildcard/reader #{:user} :xt/id -1}])
+
+ (parse-tuples "usergroup:applications#direct_member@usergroup:productname#member")
+ := '([:xtdb.api/put {:ns :usergroup, :id :applications, :xt/id -1}]
+      [:xtdb.api/put {:ns :usergroup,
+                      :id :productname,
+                      :rel/direct-member #{-1},
+                      :xt/id -2}]))
 
 (defn transform-relation-subject [{:keys [?o ?u object subject] :as relation}]
   (let [?r '?r
         ?s '?s]
     (cond
       (:wildcard subject)
-      (throw (ex-info (str "Not implemented yet!" {:relation relation}) {}))
-      #_(list 'and
-              [?r :object ?o]
-              [?o :ns (:ns object)]
-              [?r :object-rel (:rel object)]
-              [?r :wildcard (:ns subject)]
-              [?u :ns (:ns subject)])
+      (list 'and
+            [?o :ns (:ns object)]
+            [?o (wildcard-keyword (:rel object)) (:ns subject)]
+            [?u :ns (:ns subject)])
 
       (:rel subject)
-      (throw (ex-info (str "Not implemented yet!" {:relation relation}) {}))
-      #_(list 'and
-              [?r :object ?o]
-              [?o :ns (:ns object)]
-              [?r :object-rel (:rel object)]
-              [?r :subject ?s]
-              [?s :ns (:ns subject)]
-              [?r :subject-rel (:rel subject)]
-              (list (core/object-rule-symbol (:rel subject)) ?s ?u))
+      (list 'and
+            [?o :ns (:ns object)]
+            [?s (relation-keyword (:rel object)) ?o]
+            [?s :ns (:ns subject)]
+            (list (core/object-rule-symbol (:rel subject)) ?s ?u))
 
       :else
       (list 'and
             [?o :ns (:ns object)]
             [?u (relation-keyword (:rel object)) ?o]
             [?u :ns (:ns subject)]))))
+
+(rcf/tests
+ (with-redefs [core/transform-relation-subject transform-relation-subject]
+   (apply core/transform-relation (core/parse-data-schema
+                                   [:group [:relation :direct-member :user]])))
+ := '[[(direct-member ?o ?u)
+       (or-join
+        [?o ?u]
+        (and
+         [?o :ns :group]
+         [?u :rel/direct-member ?o]
+         [?u :ns :user]))]]
+
+ (with-redefs [core/transform-relation-subject transform-relation-subject]
+   (apply core/transform-relation (core/parse-data-schema
+                                   [:document [:relation :reader [:| :user :user:*]]])))
+ := '[[(reader ?o ?u)
+       (or-join
+        [?o ?u]
+        (and [?o :ns :document] [?u :rel/reader ?o] [?u :ns :user])
+        (and [?o :ns :document] [?o :wildcard/reader :user] [?u :ns :user]))]]
+
+ (with-redefs [core/transform-relation-subject transform-relation-subject]
+   (apply core/transform-relation
+          (core/parse-data-schema
+           [:usergroup
+            [:relation :manager [:| :usergroup#member]]])))
+ := '[[(manager ?o ?u)
+       (or-join
+        [?o ?u]
+        (and
+         [?o :ns :usergroup]
+         [?s :rel/manager ?o]
+         [?s :ns :usergroup]
+         (member ?s ?u)))]])
 
 (defn transform-schema [schema]
   ;; TODO: refactor without with-redefs hack
@@ -94,7 +153,18 @@
   (let [node (xt/start-node {})
         rules (-> (core/parse-text-schema schema)
                   (transform-schema))
-        operations (parse-tuples relationships)
+        tuples (core/read-tuples relationships)
+        ;; Insert entitites from assertions without relationships
+        ;; to compensate for a close-world system.
+        true-assertion-tuples (->> assertions :assertTrue (map core/parse-tuple))
+        false-assertion-tuples (->> assertions :assertFalse (map core/parse-tuple))
+        entities (->> (concat
+                       tuples
+                       true-assertion-tuples
+                       false-assertion-tuples)
+                      (core/tuples->entities))
+        operations (tuples+entities->operations {:tuples tuples
+                                                 :entities entities})
         _ (xt/submit-tx node operations)
         _ (xt/sync node)
         db (xt/db node)

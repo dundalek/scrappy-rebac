@@ -55,14 +55,18 @@
             (doseq [tuple (->> config :assertions :assertTrue)]
               (let [{:keys [object object-rel subject subject-rel]} (core/parse-tuple tuple)]
                 ;; skipping relation checks, only checking concrete entities
-                (when-not subject-rel
+                (if subject-rel
+                  (println "skipping true" tuple)
+                  ; (is false (str "true with subject relation" tuple))
                   (testing tuple
                     (is (allowed? object object-rel subject)))))))
 
           (testing "assertFalse"
             (doseq [tuple (->> config :assertions :assertFalse)]
               (let [{:keys [object object-rel subject subject-rel]} (core/parse-tuple tuple)]
-                (when-not subject-rel
+                (if subject-rel
+                  (println "skipping false" tuple)
+                  ; (is false (str "false with subject relation" tuple))
                   (testing tuple
                     (is (not (allowed? object object-rel subject)))))))))
         (catch Exception e
@@ -79,27 +83,27 @@
 
     "3letterrbac.yaml"
     "authn.yaml"
-    ; "bannedintersectwildcard.yaml"]
+    "bannedintersectwildcard.yaml"
     "basicrbac.yaml"
     "document.yaml"
     "intersectrecursivettu.yaml"
     "linuxfoundation.yaml"
     "lookupsametypes.yaml"
     "nestedrecursive.yaml"
-    ; "public.yaml"]
-    ; "publicviaintersection.yaml"]
-    ; "publicviattu.yaml"]
-    ; "publicwithexclusion.yaml"]
+    "public.yaml"
+    "publicviaintersection.yaml"
+    "publicviattu.yaml"
+    "publicwithexclusion.yaml"
     "quay.yaml"
     "recursivearrowref.yaml"
     "sharewith.yaml"
-    ; "simplerecursive.yaml"]
-    ; "simplewildcard.yaml"]
-    "token.yaml"]
-    ; "walkbackandforth.yaml"]
-    ; "wildcardnested.yaml"]
-    ; "wildcardwithintersection.yaml"]
-    ; "wildcardwithrightsideexclusion.yaml"]
+    "simplerecursive.yaml"
+    "simplewildcard.yaml"
+    "token.yaml"
+    ; "walkbackandforth.yaml"
+    "wildcardnested.yaml"
+    "wildcardwithintersection.yaml"
+    "wildcardwithrightsideexclusion.yaml"]
    (map #(io/file (str "vendor/spicedb/internal/services/testconfigs/" %)))))
 
 (deftest xtdb-testconfigs
@@ -113,14 +117,18 @@
             (doseq [tuple (->> config :assertions :assertTrue)]
               (let [{:keys [object object-rel subject subject-rel]} (core/parse-tuple tuple)]
                 ;; skipping relation checks, only checking concrete entities
-                (when-not subject-rel
+                (if subject-rel
+                  (println "skipping true" tuple)
+                  ; (is false (str "true with subject relation" tuple))
                   (testing tuple
                     (is (allowed? object object-rel subject)))))))
 
           (testing "assertFalse"
             (doseq [tuple (->> config :assertions :assertFalse)]
               (let [{:keys [object object-rel subject subject-rel]} (core/parse-tuple tuple)]
-                (when-not subject-rel
+                (if subject-rel
+                  (println "skipping false" tuple)
+                  ; (is false (str "false with subject relation" tuple))
                   (testing tuple
                     (is (not (allowed? object object-rel subject)))))))))
         (catch Exception e

@@ -113,7 +113,15 @@
 
  (parse-tuples "document:firstdoc#reader@user:*")
  := '({:ns :document, :id :firstdoc, :db/id -1}
-      {:object -1, :object-rel :reader, :wildcard :user}))
+      {:object -1, :object-rel :reader, :wildcard :user})
+
+ (parse-tuples "usergroup:applications#direct_member@usergroup:productname#member")
+ := '({:ns :usergroup, :id :applications, :db/id -1}
+      {:ns :usergroup, :id :productname, :db/id -2}
+      {:object -1,
+       :object-rel :direct-member,
+       :subject -2,
+       :subject-rel :member}))
 
 (defn object-rule-symbol [rel]
   (symbol (name rel)))
@@ -198,7 +206,23 @@
                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
                      [?r :subject ?u] [?u :ns :user])
                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
-                     [?r :wildcard :user] [?u :ns :user]))]])
+                     [?r :wildcard :user] [?u :ns :user]))]]
+
+ (apply transform-relation
+        (parse-data-schema
+         [:usergroup
+          [:relation :manager [:| :usergroup#member]]]))
+ := '[[(manager ?o ?u)
+       (or-join
+        [?o ?u]
+        (and
+         [?r :object ?o]
+         [?o :ns :usergroup]
+         [?r :object-rel :manager]
+         [?r :subject ?s]
+         [?s :ns :usergroup]
+         [?r :subject-rel :member]
+         (member ?s ?u)))]])
 
 (defn parse-permission-subject [subject]
   (let [parts (str/split (name subject) #"->")
