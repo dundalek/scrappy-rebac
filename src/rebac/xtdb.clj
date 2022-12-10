@@ -66,8 +66,7 @@
                       :xt/id -2}]))
 
 (defn transform-relation-subject [{:keys [?o ?u object subject] :as relation}]
-  (let [?r '?r
-        ?s '?s]
+  (let [?s '?s]
     (cond
       (:wildcard subject)
       (list 'and
@@ -88,10 +87,31 @@
             [?u (relation-keyword (:rel object)) ?o]
             [?u :ns (:ns subject)]))))
 
+
+(defn transform-relation [definition-id [kw relation-id value]]
+  (assert (= kw :relation))
+  (assert (or
+           (and (map? value) (:ns value))
+           (and (coll? value)
+                (= (first value) :|))))
+  (let [object {:ns definition-id
+                :rel relation-id}
+        subjects (if (vector? value) (rest value) [value])
+        ?o '?o
+        ?u '?u]
+    [[(list (core/object-rule-symbol relation-id) ?o ?u)
+      (concat (list 'or-join [?o ?u])
+              (->> subjects
+                   (map (fn [subject]
+                          {:?o ?o
+                           :?u ?u
+                           :object object
+                           :subject subject}))
+                   (map transform-relation-subject)))]]))
+
 (rcf/tests
- (with-redefs [core/transform-relation-subject transform-relation-subject]
-   (apply core/transform-relation (core/parse-data-schema
-                                   [:group [:relation :direct-member :user]])))
+ (apply transform-relation (core/parse-data-schema
+                            [:group [:relation :direct-member :user]]))
  := '[[(direct-member ?o ?u)
        (or-join
         [?o ?u]
@@ -100,20 +120,18 @@
          [?u :rel/direct-member ?o]
          [?u :ns :user]))]]
 
- (with-redefs [core/transform-relation-subject transform-relation-subject]
-   (apply core/transform-relation (core/parse-data-schema
-                                   [:document [:relation :reader [:| :user :user:*]]])))
+ (apply transform-relation (core/parse-data-schema
+                            [:document [:relation :reader [:| :user :user:*]]]))
  := '[[(reader ?o ?u)
        (or-join
         [?o ?u]
         (and [?o :ns :document] [?u :rel/reader ?o] [?u :ns :user])
         (and [?o :ns :document] [?o :wildcard/reader :user] [?u :ns :user]))]]
 
- (with-redefs [core/transform-relation-subject transform-relation-subject]
-   (apply core/transform-relation
-          (core/parse-data-schema
-           [:usergroup
-            [:relation :manager [:| :usergroup#member]]])))
+ (apply transform-relation
+        (core/parse-data-schema
+         [:usergroup
+          [:relation :manager [:| :usergroup#member]]]))
  := '[[(manager ?o ?u)
        (or-join
         [?o ?u]
@@ -125,7 +143,7 @@
 
 (defn transform-schema [schema]
   ;; TODO: refactor without with-redefs hack
-  (with-redefs [core/transform-relation-subject transform-relation-subject]
+  (with-redefs [core/transform-relation transform-relation]
     (core/transform-schema schema)))
 
 (defn query-relation-users [db rules relation]
@@ -150,7 +168,8 @@
     (some? (seq (xt/q db query)))))
 
 (defn make-connection-with-test-config [{:keys [schema relationships assertions] :as _config}]
-  (let [node (xt/start-node {})
+  (let [
+        node (xt/start-node {})
         rules (-> (core/parse-text-schema schema)
                   (transform-schema))
         tuples (core/read-tuples relationships)
