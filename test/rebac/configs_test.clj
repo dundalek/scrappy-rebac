@@ -100,7 +100,7 @@
     "simplerecursive.yaml"
     "simplewildcard.yaml"
     "token.yaml"
-    ; "walkbackandforth.yaml"
+    "walkbackandforth.yaml"
     "wildcardnested.yaml"
     "wildcardwithintersection.yaml"
     "wildcardwithrightsideexclusion.yaml"]

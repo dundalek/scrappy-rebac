@@ -69,23 +69,20 @@
   (let [?s '?s]
     (cond
       (:wildcard subject)
-      (list 'and
-            [?o :ns (:ns object)]
-            [?o (wildcard-keyword (:rel object)) (:ns subject)]
-            [?u :ns (:ns subject)])
+      [[?o :ns (:ns object)]
+       [?o (wildcard-keyword (:rel object)) (:ns subject)]
+       [?u :ns (:ns subject)]]
 
       (:rel subject)
-      (list 'and
-            [?o :ns (:ns object)]
-            [?s (relation-keyword (:rel object)) ?o]
-            [?s :ns (:ns subject)]
-            (list (core/object-rule-symbol (:rel subject)) ?s ?u))
+      [[?o :ns (:ns object)]
+       [?s (relation-keyword (:rel object)) ?o]
+       [?s :ns (:ns subject)]
+       (list (core/object-rule-symbol (:rel subject)) ?s ?u)]
 
       :else
-      (list 'and
-            [?o :ns (:ns object)]
-            [?u (relation-keyword (:rel object)) ?o]
-            [?u :ns (:ns subject)]))))
+      [[?o :ns (:ns object)]
+       [?u (relation-keyword (:rel object)) ?o]
+       [?u :ns (:ns subject)]])))
 
 
 (defn transform-relation [definition-id [kw relation-id value]]
@@ -99,47 +96,44 @@
         subjects (if (vector? value) (rest value) [value])
         ?o '?o
         ?u '?u]
-    [[(list (core/object-rule-symbol relation-id) ?o ?u)
-      (concat (list 'or-join [?o ?u])
-              (->> subjects
-                   (map (fn [subject]
-                          {:?o ?o
-                           :?u ?u
-                           :object object
-                           :subject subject}))
-                   (map transform-relation-subject)))]]))
+    (->> subjects
+         (map (fn [subject]
+                (into [(list (core/object-rule-symbol relation-id) ?o ?u)]
+                  (transform-relation-subject
+                   {:?o ?o
+                    :?u ?u
+                    :object object
+                    :subject subject}))))
+         (into []))))
 
 (rcf/tests
  (apply transform-relation (core/parse-data-schema
                             [:group [:relation :direct-member :user]]))
  := '[[(direct-member ?o ?u)
-       (or-join
-        [?o ?u]
-        (and
-         [?o :ns :group]
-         [?u :rel/direct-member ?o]
-         [?u :ns :user]))]]
+       [?o :ns :group]
+       [?u :rel/direct-member ?o]
+       [?u :ns :user]]]
 
  (apply transform-relation (core/parse-data-schema
                             [:document [:relation :reader [:| :user :user:*]]]))
  := '[[(reader ?o ?u)
-       (or-join
-        [?o ?u]
-        (and [?o :ns :document] [?u :rel/reader ?o] [?u :ns :user])
-        (and [?o :ns :document] [?o :wildcard/reader :user] [?u :ns :user]))]]
+       [?o :ns :document]
+       [?u :rel/reader ?o]
+       [?u :ns :user]]
+      [(reader ?o ?u)
+       [?o :ns :document]
+       [?o :wildcard/reader :user]
+       [?u :ns :user]]]
 
  (apply transform-relation
         (core/parse-data-schema
          [:usergroup
           [:relation :manager [:| :usergroup#member]]]))
  := '[[(manager ?o ?u)
-       (or-join
-        [?o ?u]
-        (and
-         [?o :ns :usergroup]
-         [?s :rel/manager ?o]
-         [?s :ns :usergroup]
-         (member ?s ?u)))]])
+       [?o :ns :usergroup]
+       [?s :rel/manager ?o]
+       [?s :ns :usergroup]
+       (member ?s ?u)]])
 
 (defn transform-schema [schema]
   ;; TODO: refactor without with-redefs hack
