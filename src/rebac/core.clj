@@ -41,11 +41,18 @@
     (if (= :* (-> subject :object :id))
       (assoc ret :wildcard (-> subject :object :ns))
       (cond-> (assoc ret :subject (:object subject))
-        (:rel subject) (assoc :subject-rel (:rel subject))))))
+        (and (:rel subject) (not= :... (:rel subject)))
+        (assoc :subject-rel (:rel subject))))))
 
 (rcf/tests
  "specific subject"
  (parse-tuple "usergroup:productname#manager@user:an_eng_manager")
+ := {:object {:ns :usergroup :id :productname}
+     :object-rel :manager
+     :subject {:ns :user :id :an-eng-manager}}
+
+ "three dots means no relation"
+ (parse-tuple "usergroup:productname#manager@user:an_eng_manager#...")
  := {:object {:ns :usergroup :id :productname}
      :object-rel :manager
      :subject {:ns :user :id :an-eng-manager}}
