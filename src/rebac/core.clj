@@ -239,6 +239,11 @@
  := {:rel :viewer
      :arrow :owned-account})
 
+(defn empty-clause [?o ?u]
+  ;; Hack: Datomic does not accept empty rule,
+  ;; so we use a clause that should not match anything. Is there a better way?
+  [?o false ?u])
+
 (defn transform-permission-subject [{:keys [subject ?o ?u]}]
   (let [{:keys [rel arrow]} subject
         rule-symbol (object-rule-symbol rel)
@@ -251,8 +256,12 @@
       (list rule-symbol ?o ?u))))
 
 (defn transform-permission-clause [{:keys [value ?o ?u]}]
-  (let [[op & clauses] (if (vector? value) value [:& value])
-        clauses (->> clauses
+  (let [[op & raw-clauses] (if (and (vector? value)
+                                    (not= value [:nil-expression]))
+                             value
+                             [:& value])
+        clauses (->> raw-clauses
+                     (remove #{[:nil-expression]})
                      (map (fn [value]
                             (if (vector? value)
                               (transform-permission-clause
@@ -265,15 +274,23 @@
                                 :subject value})))))]
     (cond
       (= op :&)
-      (if (< 1 (count clauses))
+      (cond
+        (some #{[:nil-expression]} raw-clauses)
+        (empty-clause ?o ?u)
+
+        (< 1 (count clauses))
         (cons 'and clauses)
+
+        :else
         (first clauses))
 
       (= op :-)
-      (let [[head & tail] clauses]
-        (cons 'and
-              (cons head
-                    (map #(list 'not %) tail))))
+      (if (= (first raw-clauses) [:nil-expression])
+        (empty-clause ?o ?u)
+        (let [[head & tail] clauses]
+          (cons 'and
+                (cons head
+                      (map #(list 'not %) tail)))))
 
       (= op :+)
       (cons 'or-join
@@ -284,7 +301,9 @@
   (assert (or
            (and (map? value) (:rel value))
            (and (coll? value)
-                (#{:+ :& :-} (first value)))))
+                (#{:+ :& :-} (first value)))
+           (= value [:nil-expression]))
+          (str "Unexpected: " (str value)))
   (let [?o '?o
         ?u '?u
         rule-def (list (object-rule-symbol permission-id) ?o ?u)
@@ -340,7 +359,28 @@
        (or-join [?o ?u]
                 (vip ?o ?u)
                 (member ?o ?u))
-       (not (banned ?o ?u))]])
+       (not (banned ?o ?u))]]
+
+ (transform-permission [:permission :view [:+ {:rel :viewer} [:nil-expression]]])
+ := '[[(view ?o ?u) (or-join [?o ?u] (viewer ?o ?u))]]
+ ; (transform-permission (parse-data-schema [:permission :view [:+ :viewer]]))
+
+ (transform-permission [:permission :view [:- {:rel :viewer} [:nil-expression]]])
+ := '[[(view ?o ?u) (viewer ?o ?u)]]
+ ; (transform-permission (parse-data-schema [:permission :view [:+ :viewer]]))
+
+ (transform-permission [:permission :empty [:nil-expression]])
+ := '[[(empty ?o ?u) [?o false ?u]]]
+
+ (transform-permission [:permission :empty [:- [:nil-expression] {:rel :viewer}]])
+ := '[[(empty ?o ?u) [?o false ?u]]]
+
+ (transform-permission [:permission :empty [:& [:nil-expression] {:rel :viewer}]])
+ := '[[(empty ?o ?u) [?o false ?u]]]
+
+ (transform-permission [:permission :empty [:& {:rel :viewer} [:nil-expression]]])
+ := '[[(empty ?o ?u) [?o false ?u]]])
+
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind

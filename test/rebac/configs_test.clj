@@ -13,13 +13,11 @@
 
 (defn datomic-fixture-files []
   (->>
-   [; "aliasing.yaml"
-    ; "nil.yaml"
-    ; "nilexclusion.yaml"
+   ["aliasing.yaml"
+    "nil.yaml"
+    "nilexclusion.yaml"
     ; "teamwitharrow.yaml"
-
-    ; "mixednil.yaml"
-
+    "mixednil.yaml"
     "3letterrbac.yaml"
     "authn.yaml"
     "bannedintersectwildcard.yaml"
@@ -74,13 +72,11 @@
 
 (defn xtdb-fixture-files []
   (->>
-   [; "aliasing.yaml"
-    ; "nil.yaml"
-    ; "nilexclusion.yaml"
+   ["aliasing.yaml"
+    "nil.yaml"
+    "nilexclusion.yaml"
     ; "teamwitharrow.yaml"
-
-    ; "mixednil.yaml"
-
+    "mixednil.yaml"
     "3letterrbac.yaml"
     "authn.yaml"
     "bannedintersectwildcard.yaml"
