@@ -256,45 +256,41 @@
       (list rule-symbol ?o ?u))))
 
 (defn transform-permission-clause [{:keys [value ?o ?u]}]
-  (let [[op & raw-clauses] (if (and (vector? value)
-                                    (not= value [:nil-expression]))
-                             value
-                             [:& value])
-        clauses (->> raw-clauses
-                     (remove #{[:nil-expression]})
-                     (map (fn [value]
-                            (if (vector? value)
+  (cond
+    (nil? value) (empty-clause ?o ?u)
+
+    (not (vector? value))
+    (transform-permission-subject
+     {:?o ?o
+      :?u ?u
+      :subject value})
+
+    :else
+    (let [[op & raw-clauses] value
+          clauses (->> raw-clauses
+                       (remove nil?)
+                       (map (fn [value]
                               (transform-permission-clause
                                {:?o ?o
                                 :?u ?u
-                                :value value})
-                              (transform-permission-subject
-                               {:?o ?o
-                                :?u ?u
-                                :subject value})))))]
-    (cond
-      (= op :&)
+                                :value value}))))]
       (cond
-        (some #{[:nil-expression]} raw-clauses)
-        (empty-clause ?o ?u)
+        (= op :&)
+        (if (not-any? nil? raw-clauses)
+          (cons 'and clauses)
+          (empty-clause ?o ?u))
 
-        (< 1 (count clauses))
-        (cons 'and clauses)
+        (= op :-)
+        (if (nil? (first raw-clauses))
+          (empty-clause ?o ?u)
+          (let [[head & tail] clauses]
+            (cons 'and
+                  (cons head
+                        (map #(list 'not %) tail)))))
 
-        :else
-        (first clauses))
-
-      (= op :-)
-      (if (= (first raw-clauses) [:nil-expression])
-        (empty-clause ?o ?u)
-        (let [[head & tail] clauses]
-          (cons 'and
-                (cons head
-                      (map #(list 'not %) tail)))))
-
-      (= op :+)
-      (cons 'or-join
-            (cons '[?o ?u] clauses)))))
+        (= op :+)
+        (cons 'or-join
+              (cons '[?o ?u] clauses))))))
 
 (defn transform-permission [[kw permission-id value]]
   (assert (= kw :permission))
@@ -302,7 +298,7 @@
            (and (map? value) (:rel value))
            (and (coll? value)
                 (#{:+ :& :-} (first value)))
-           (= value [:nil-expression]))
+           (nil? value))
           (str "Unexpected: " (str value)))
   (let [?o '?o
         ?u '?u
@@ -361,26 +357,23 @@
                 (member ?o ?u))
        (not (banned ?o ?u))]]
 
- (transform-permission [:permission :view [:+ {:rel :viewer} [:nil-expression]]])
+ (transform-permission (parse-data-schema [:permission :view [:+ :viewer nil]]))
  := '[[(view ?o ?u) (or-join [?o ?u] (viewer ?o ?u))]]
- ; (transform-permission (parse-data-schema [:permission :view [:+ :viewer]]))
 
- (transform-permission [:permission :view [:- {:rel :viewer} [:nil-expression]]])
+ (transform-permission (parse-data-schema [:permission :view [:- :viewer nil]]))
  := '[[(view ?o ?u) (viewer ?o ?u)]]
- ; (transform-permission (parse-data-schema [:permission :view [:+ :viewer]]))
 
- (transform-permission [:permission :empty [:nil-expression]])
+ (transform-permission (parse-data-schema [:permission :empty nil]))
  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission [:permission :empty [:- [:nil-expression] {:rel :viewer}]])
+ (transform-permission (parse-data-schema [:permission :empty [:- nil :viewer]]))
  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission [:permission :empty [:& [:nil-expression] {:rel :viewer}]])
+ (transform-permission (parse-data-schema [:permission :empty [:& nil :viewer]]))
  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission [:permission :empty [:& {:rel :viewer} [:nil-expression]]])
+ (transform-permission (parse-data-schema [:permission :empty [:& :viewer nil]]))
  := '[[(empty ?o ?u) [?o false ?u]]])
-
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind
@@ -462,7 +455,9 @@
       ;; TODO add proper support to nested arrow expression
      :arrow-expression (fn [left right]
                          (assoc left
-                                :arrow (:rel right)))})
+                                :arrow (:rel right)))
+     :nil-expression (fn [& _]
+                       nil)})
    (rest)
    (into [])))
 
