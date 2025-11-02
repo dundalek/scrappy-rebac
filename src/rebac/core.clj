@@ -20,18 +20,18 @@
       object-rel (assoc :rel object-rel))))
 
 (rcf/tests
- (parse-object "usergroup:productname#manager")
- := {:object {:ns :usergroup :id :productname} :rel :manager}
+  (parse-object "usergroup:productname#manager")
+  := {:object {:ns :usergroup :id :productname} :rel :manager}
 
- (parse-object "user:an_eng_manager")
- := {:object {:ns :user :id :an-eng-manager}})
+  (parse-object "user:an_eng_manager")
+  := {:object {:ns :user :id :an-eng-manager}})
 
 (defn object->str [{:keys [id ns]}]
   (str (name ns) ":" (name id)))
 
 (rcf/tests
- (object->str {:ns :user :id :tom})
- := "user:tom")
+  (object->str {:ns :user :id :tom})
+  := "user:tom")
 
 (defn parse-tuple [tuple]
   (let [[object subject] (->> (str/split tuple #"@" 2)
@@ -45,30 +45,30 @@
         (assoc :subject-rel (:rel subject))))))
 
 (rcf/tests
- "specific subject"
- (parse-tuple "usergroup:productname#manager@user:an_eng_manager")
- := {:object {:ns :usergroup :id :productname}
-     :object-rel :manager
-     :subject {:ns :user :id :an-eng-manager}}
+  "specific subject"
+  (parse-tuple "usergroup:productname#manager@user:an_eng_manager")
+  := {:object {:ns :usergroup :id :productname}
+      :object-rel :manager
+      :subject {:ns :user :id :an-eng-manager}}
 
- "three dots means no relation"
- (parse-tuple "usergroup:productname#manager@user:an_eng_manager#...")
- := {:object {:ns :usergroup :id :productname}
-     :object-rel :manager
-     :subject {:ns :user :id :an-eng-manager}}
+  "three dots means no relation"
+  (parse-tuple "usergroup:productname#manager@user:an_eng_manager#...")
+  := {:object {:ns :usergroup :id :productname}
+      :object-rel :manager
+      :subject {:ns :user :id :an-eng-manager}}
 
- "with relation"
- (parse-tuple "usergroup:applications#direct_member@usergroup:productname#member")
- := {:object {:ns :usergroup :id :applications}
-     :object-rel :direct-member
-     :subject {:ns :usergroup :id :productname}
-     :subject-rel :member}
+  "with relation"
+  (parse-tuple "usergroup:applications#direct_member@usergroup:productname#member")
+  := {:object {:ns :usergroup :id :applications}
+      :object-rel :direct-member
+      :subject {:ns :usergroup :id :productname}
+      :subject-rel :member}
 
- "wildcard relation"
- (parse-tuple "document:firstdoc#reader@user:*")
- := {:object {:ns :document :id :firstdoc}
-     :object-rel :reader
-     :wildcard :user})
+  "wildcard relation"
+  (parse-tuple "document:firstdoc#reader@user:*")
+  := {:object {:ns :document :id :firstdoc}
+      :object-rel :reader
+      :wildcard :user})
 
 (defn tuples->entities [tuples]
   (->> tuples
@@ -103,32 +103,32 @@
        (transform-tuples)))
 
 (rcf/tests
- (parse-tuples "document:seconddoc#reader@user:tom
+  (parse-tuples "document:seconddoc#reader@user:tom
                 document:seconddoc#reader@user:alice")
- := '({:ns :document, :id :seconddoc, :db/id -1}
-      {:ns :user, :id :tom, :db/id -2}
-      {:ns :user, :id :alice, :db/id -3}
-      {:object -1, :object-rel :reader, :subject -2}
-      {:object -1, :object-rel :reader, :subject -3})
+  := '({:ns :document, :id :seconddoc, :db/id -1}
+       {:ns :user, :id :tom, :db/id -2}
+       {:ns :user, :id :alice, :db/id -3}
+       {:object -1, :object-rel :reader, :subject -2}
+       {:object -1, :object-rel :reader, :subject -3})
 
- (parse-tuples "document:firstdoc#reader@user:*")
- := '({:ns :document, :id :firstdoc, :db/id -1}
-      {:object -1, :object-rel :reader, :wildcard :user})
+  (parse-tuples "document:firstdoc#reader@user:*")
+  := '({:ns :document, :id :firstdoc, :db/id -1}
+       {:object -1, :object-rel :reader, :wildcard :user})
 
- (parse-tuples "usergroup:applications#direct_member@usergroup:productname#member")
- := '({:ns :usergroup, :id :applications, :db/id -1}
-      {:ns :usergroup, :id :productname, :db/id -2}
-      {:object -1,
-       :object-rel :direct-member,
-       :subject -2,
-       :subject-rel :member}))
+  (parse-tuples "usergroup:applications#direct_member@usergroup:productname#member")
+  := '({:ns :usergroup, :id :applications, :db/id -1}
+       {:ns :usergroup, :id :productname, :db/id -2}
+       {:object -1,
+        :object-rel :direct-member,
+        :subject -2,
+        :subject-rel :member}))
 
 (defn object-rule-symbol [rel]
   (symbol (name rel)))
 
 (rcf/tests
- (object-rule-symbol :member)
- := 'member)
+  (object-rule-symbol :member)
+  := 'member)
 
 (defn transform-relation-subject [{:keys [?o ?u object subject]}]
   (let [?r '?r
@@ -168,14 +168,14 @@
       rel (assoc :rel (keyword rel)))))
 
 (rcf/tests
- (parse-relation-subject :user)
- := {:ns :user}
+  (parse-relation-subject :user)
+  := {:ns :user}
 
- (parse-relation-subject :usergroup#member)
- := {:ns :usergroup :rel :member}
+  (parse-relation-subject :usergroup#member)
+  := {:ns :usergroup :rel :member}
 
- (parse-relation-subject :user:*)
- := {:ns :user :wildcard true})
+  (parse-relation-subject :user:*)
+  := {:ns :user :wildcard true})
 
 (defn transform-relation [definition-id [kw relation-id value]]
   (assert (= kw :relation))
@@ -199,30 +199,30 @@
                    (map transform-relation-subject)))]]))
 
 (rcf/tests
- (apply transform-relation (parse-data-schema
-                            [:document [:relation :reader [:| :user :user:*]]]))
- := '[[(reader ?o ?u)
-       (or-join [?o ?u]
-                (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
-                     [?r :subject ?u] [?u :ns :user])
-                (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
-                     [?r :wildcard :user] [?u :ns :user]))]]
+  (apply transform-relation (parse-data-schema
+                             [:document [:relation :reader [:| :user :user:*]]]))
+  := '[[(reader ?o ?u)
+        (or-join [?o ?u]
+                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
+                      [?r :subject ?u] [?u :ns :user])
+                 (and [?r :object ?o] [?o :ns :document] [?r :object-rel :reader]
+                      [?r :wildcard :user] [?u :ns :user]))]]
 
- (apply transform-relation
-        (parse-data-schema
-         [:usergroup
-          [:relation :manager [:| :usergroup#member]]]))
- := '[[(manager ?o ?u)
-       (or-join
-        [?o ?u]
-        (and
-         [?r :object ?o]
-         [?o :ns :usergroup]
-         [?r :object-rel :manager]
-         [?r :subject ?s]
-         [?s :ns :usergroup]
-         [?r :subject-rel :member]
-         (member ?s ?u)))]])
+  (apply transform-relation
+         (parse-data-schema
+          [:usergroup
+           [:relation :manager [:| :usergroup#member]]]))
+  := '[[(manager ?o ?u)
+        (or-join
+         [?o ?u]
+         (and
+          [?r :object ?o]
+          [?o :ns :usergroup]
+          [?r :object-rel :manager]
+          [?r :subject ?s]
+          [?s :ns :usergroup]
+          [?r :subject-rel :member]
+          (member ?s ?u)))]])
 
 (defn parse-permission-subject [subject]
   (let [parts (str/split (name subject) #"->")
@@ -232,12 +232,12 @@
       arrow (assoc :arrow (keyword arrow)))))
 
 (rcf/tests
- (parse-permission-subject :viewer)
- := {:rel :viewer}
+  (parse-permission-subject :viewer)
+  := {:rel :viewer}
 
- (parse-permission-subject :viewer->owned-account)
- := {:rel :viewer
-     :arrow :owned-account})
+  (parse-permission-subject :viewer->owned-account)
+  := {:rel :viewer
+      :arrow :owned-account})
 
 (defn empty-clause [?o ?u]
   ;; Hack: Datomic does not accept empty rule,
@@ -316,64 +316,64 @@
         clause]])))
 
 (rcf/tests
- (transform-permission (parse-data-schema [:permission :member :direct-member]))
- := '[[(member ?o ?u) (direct-member ?o ?u)]]
+  (transform-permission (parse-data-schema [:permission :member :direct-member]))
+  := '[[(member ?o ?u) (direct-member ?o ?u)]]
 
- (transform-permission (parse-data-schema [:permission :member [:+ :direct-member :manager]]))
- := '[[(member ?o ?u)
-       (or-join [?o ?u]
-                (direct-member ?o ?u)
-                (manager ?o ?u))]]
+  (transform-permission (parse-data-schema [:permission :member [:+ :direct-member :manager]]))
+  := '[[(member ?o ?u)
+        (or-join [?o ?u]
+                 (direct-member ?o ?u)
+                 (manager ?o ?u))]]
 
- (transform-permission (parse-data-schema [:permission :member [:& :direct-member :manager]]))
- := '[[(member ?o ?u)
-       (direct-member ?o ?u)
-       (manager ?o ?u)]]
+  (transform-permission (parse-data-schema [:permission :member [:& :direct-member :manager]]))
+  := '[[(member ?o ?u)
+        (direct-member ?o ?u)
+        (manager ?o ?u)]]
 
- (transform-permission (parse-data-schema [:permission :member [:- :direct-member :banned]]))
- := '[[(member ?o ?u)
-       (direct-member ?o ?u)
-       (not (banned ?o ?u))]]
+  (transform-permission (parse-data-schema [:permission :member [:- :direct-member :banned]]))
+  := '[[(member ?o ?u)
+        (direct-member ?o ?u)
+        (not (banned ?o ?u))]]
 
- (transform-permission (parse-data-schema [:permission :view [:+ :viewer :viewer->owned-account]]))
- := '[[(view ?o ?u)
-       (or-join [?o ?u]
-                (viewer ?o ?u)
-                (and (viewer ?o ?s)
-                     (owned-account ?s ?u)))]]
+  (transform-permission (parse-data-schema [:permission :view [:+ :viewer :viewer->owned-account]]))
+  := '[[(view ?o ?u)
+        (or-join [?o ?u]
+                 (viewer ?o ?u)
+                 (and (viewer ?o ?s)
+                      (owned-account ?s ?u)))]]
 
- (transform-permission (parse-data-schema [:permission :visit [:+ :vip [:- :member :banned]]]))
- := '[[(visit ?o ?u)
-       (or-join [?o ?u]
-                (vip ?o ?u)
-                (and
-                 (member ?o ?u)
-                 (not (banned ?o ?u))))]]
+  (transform-permission (parse-data-schema [:permission :visit [:+ :vip [:- :member :banned]]]))
+  := '[[(visit ?o ?u)
+        (or-join [?o ?u]
+                 (vip ?o ?u)
+                 (and
+                  (member ?o ?u)
+                  (not (banned ?o ?u))))]]
 
- (transform-permission (parse-data-schema [:permission :party [:- [:+ :vip :member] :banned]]))
- := '[[(party ?o ?u)
-       (or-join [?o ?u]
-                (vip ?o ?u)
-                (member ?o ?u))
-       (not (banned ?o ?u))]]
+  (transform-permission (parse-data-schema [:permission :party [:- [:+ :vip :member] :banned]]))
+  := '[[(party ?o ?u)
+        (or-join [?o ?u]
+                 (vip ?o ?u)
+                 (member ?o ?u))
+        (not (banned ?o ?u))]]
 
- (transform-permission (parse-data-schema [:permission :view [:+ :viewer nil]]))
- := '[[(view ?o ?u) (or-join [?o ?u] (viewer ?o ?u))]]
+  (transform-permission (parse-data-schema [:permission :view [:+ :viewer nil]]))
+  := '[[(view ?o ?u) (or-join [?o ?u] (viewer ?o ?u))]]
 
- (transform-permission (parse-data-schema [:permission :view [:- :viewer nil]]))
- := '[[(view ?o ?u) (viewer ?o ?u)]]
+  (transform-permission (parse-data-schema [:permission :view [:- :viewer nil]]))
+  := '[[(view ?o ?u) (viewer ?o ?u)]]
 
- (transform-permission (parse-data-schema [:permission :empty nil]))
- := '[[(empty ?o ?u) [?o false ?u]]]
+  (transform-permission (parse-data-schema [:permission :empty nil]))
+  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission (parse-data-schema [:permission :empty [:- nil :viewer]]))
- := '[[(empty ?o ?u) [?o false ?u]]]
+  (transform-permission (parse-data-schema [:permission :empty [:- nil :viewer]]))
+  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission (parse-data-schema [:permission :empty [:& nil :viewer]]))
- := '[[(empty ?o ?u) [?o false ?u]]]
+  (transform-permission (parse-data-schema [:permission :empty [:& nil :viewer]]))
+  := '[[(empty ?o ?u) [?o false ?u]]]
 
- (transform-permission (parse-data-schema [:permission :empty [:& :viewer nil]]))
- := '[[(empty ?o ?u) [?o false ?u]]])
+  (transform-permission (parse-data-schema [:permission :empty [:& :viewer nil]]))
+  := '[[(empty ?o ?u) [?o false ?u]]])
 
 (defn transform-clause [definition-id [kind :as clause]]
   (case kind
@@ -381,7 +381,7 @@
     :permission (transform-permission clause)))
 
 (defn transform-definition [[kw definition-id & clauses]]
-  (assert (= kw :definition))
+  (assert (= kw :definition) (str "Expected :definition but got: " kw " in " [kw definition-id]))
   (mapcat #(transform-clause definition-id %) clauses))
 
 (defn make-permission-transformer [kw]
@@ -425,41 +425,44 @@
                            args))})))
 
 (defn parse-text-schema [schema]
-  (->>
-   (insta/parse parser/zed schema)
-   (insta/transform
-    {:type-wildcard (fn [] [:type-wildcard true])
-     :specific-type-reference
-     (fn [& args]
-       (let [{:keys [type-name relation-name type-wildcard]} (into {} args)]
-         (cond-> {:ns (keywordize type-name)}
-           relation-name (assoc :rel (keywordize relation-name))
-           type-wildcard (assoc :wildcard type-wildcard))))
-     :identifier (fn [ident]
-                   {:rel (keywordize ident)})
-     :relation (fn [name & args]
-                 [:relation (keywordize name)
-                  (if (< 1 (count args))
-                    (into [:|] args)
-                    (first args))])
-     :permission (fn [name expr]
-                   [:permission (keywordize name) expr])
-     :union-expression (fn [& args]
-                         (into [:+] args))
-     :exclusion-expression (fn [& args]
-                             (into [:-] args))
-     :intersect-expression (fn [& args]
-                             (into [:&] args))
-     :definition (fn [name & args]
-                   (into [:definition (keywordize name)] args))
-      ;; TODO add proper support to nested arrow expression
-     :arrow-expression (fn [left right]
-                         (assoc left
-                                :arrow (:rel right)))
-     :nil-expression (fn [& _]
-                       nil)})
-   (rest)
-   (into [])))
+  (let [parsed (insta/parse parser/zed schema)]
+    (when (insta/failure? parsed)
+      (throw (ex-info "Failed to parse schema" {:failure parsed})))
+    (->>
+     parsed
+     (insta/transform
+      {:type-wildcard (fn [] [:type-wildcard true])
+       :specific-type-reference
+       (fn [& args]
+         (let [{:keys [type-name relation-name type-wildcard]} (into {} args)]
+           (cond-> {:ns (keywordize type-name)}
+             relation-name (assoc :rel (keywordize relation-name))
+             type-wildcard (assoc :wildcard type-wildcard))))
+       :identifier (fn [ident]
+                     {:rel (keywordize ident)})
+       :relation (fn [name & args]
+                   [:relation (keywordize name)
+                    (if (< 1 (count args))
+                      (into [:|] args)
+                      (first args))])
+       :permission (fn [name expr]
+                     [:permission (keywordize name) expr])
+       :union-expression (fn [& args]
+                           (into [:+] args))
+       :exclusion-expression (fn [& args]
+                               (into [:-] args))
+       :intersect-expression (fn [& args]
+                               (into [:&] args))
+       :definition (fn [name & args]
+                     (into [:definition (keywordize name)] args))
+        ;; TODO add proper support to nested arrow expression
+       :arrow-expression (fn [left right]
+                           (assoc left
+                                  :arrow (:rel right)))
+       :nil-expression (fn [& _]
+                         nil)})
+     (rest)
+     (into []))))
 
 (defn transform-schema [schema]
   (into []

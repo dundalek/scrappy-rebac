@@ -1,0 +1,19 @@
+{:tasks
+ {ensure-spicedb
+  {:doc "Ensure SpiceDB vendor dependency exists"
+   :task (let [spicedb-path "./vendor/spicedb"]
+           (when-not (babashka.fs/exists? spicedb-path)
+             (println "Cloning SpiceDB...")
+             (babashka.fs/create-dirs "vendor")
+             (shell "git clone --filter=blob:none https://github.com/authzed/spicedb" spicedb-path)
+             (shell {:dir spicedb-path} "git checkout f7ed4edc53829bc1621dfbc25113d67e4164f5e1")))}
+
+  test:once
+  {:doc "Run tests once"
+   :depends [ensure-spicedb]
+   :task (apply clojure "-M:test" *command-line-args*)}
+
+  test
+  {:doc "Run tests in watch mode"
+   :depends [ensure-spicedb]
+   :task (apply clojure "-M:test --watch" *command-line-args*)}}}

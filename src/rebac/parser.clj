@@ -5,9 +5,10 @@
 
 (def zed
   (insta/parser
-   "file = (<skip> definition)* <skip>
+   "file = (<skip> (definition | <caveat>))* <skip>
     definition = <'definition'> <whitespace> _identifier <skip> <'{'> (<skip> ( relation | permission ) <skip> <';'>? )* <skip> <'}'>
-    relation = <'relation'> <whitespace> _identifier <skip> <':'> <skip> specific-type-reference (<skip> <'|'> <skip> specific-type-reference)*
+    caveat = <'caveat'> <skip> #'[^{]*' <skip> <'{'> (!'}'  (#'.' | '\\n'))* <skip> <'}'>
+    relation = <'relation'> <whitespace> _identifier <skip> <':'> <skip> specific-type-reference (<skip> <'|'> <skip> specific-type-reference)* (<skip> <'with'> <skip> <_identifier>)?
     specific-type-reference = type-name (<'#'> relation-name)? | type-name type-wildcard
     type-wildcard = <':*'>
     type-name = _identifier
